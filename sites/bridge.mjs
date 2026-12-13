@@ -7,7 +7,7 @@ const cwd=fileURLToPath(new URL('.',import.meta.url));
 export const tools=JSON.parse(readFileSync(new URL('./tools.json',import.meta.url),'utf8'));
 let active=0;
 const calls=[];
-export async function invoke(name,args,{enableGnjoy=false}={}) {
+export async function invoke(name,args,{enableGnjoy=false,enableRagnaPlace=false}={}) {
   if (!tools.some(t=>t.name===name)) throw Error('Unknown tool');
   const body=JSON.stringify({name,arguments:args});
   if (Buffer.byteLength(body)>131072) throw Error('Input too large');
@@ -36,7 +36,7 @@ export async function invoke(name,args,{enableGnjoy=false}={}) {
       p.stdin.end(body);
     });
     if (name==='get_item' && enableGnjoy===true && !args.include_kro) {
-      local.tw_check=await checkTwItem(args.item_id,local.result);
+      local.tw_check=await checkTwItem(args.item_id,local.result,{enableRagnaPlace});
     }
     return local;
   } finally { active--; }

@@ -44,9 +44,51 @@ test('text differences, unknown items, wrong ID, ambiguous data, bad responses',
   assert.deepEqual(changed.differences,['description']);
   assert.deepEqual(item.description,['^123456測試 +2']);
   assert.equal((await checkTwItem(600030,null)).status,'official_only');
-  for (const expected of ['unsupported_page','ambiguous','unavailable','unavailable','unavailable']) {
+  for (const expected of ['unsupported_page','ambiguous','access_denied','unavailable','unavailable']) {
     const result = await checkTwItem(600030,item);
     assert.equal(result.status,expected);
     assert(!result.official && !result.checked_at);
+  }
+});
+
+const previewURL='https://ragnaplace.com/zh-t/ro/tw/item/600030';
+const withReference={enableRagnaPlace:true};
+function preview(url=previewURL,region='twRO',titleId=600030,desc='測試 +2') {
+  return html('<html><head><link rel="canonical" href="'+url+'">'+
+    '<meta property="og:title" content="測試 [1] ('+titleId+') · 物品 / '+region+' - RagnaPlace">'+
+    '<meta property="og:description" content="'+desc+'"></head></html>');
+}
+
+test('reference is optional, secondary, public-ID-only and never promoted to official',async t=>{
+  const calls=[];
+  const replies=[html(row()),new Response('',{status:403}),preview(),html(row(600030,'+3')),preview()];
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    calls.push([url,opts.credentials,opts.redirect]);
+    return replies.shift();
+  });
+  assert.equal((await checkTwItem(0,item,withReference)).status,'invalid_id');
+  assert.equal((await checkTwItem(600030,item,withReference)).status,'text_match');
+  assert.equal(calls.length,1);
+  const blocked=await checkTwItem(600030,item,withReference);
+  assert.equal(blocked.status,'access_denied');
+  assert(!blocked.official && !blocked.checked_at);
+  assert.equal(blocked.reference.status,'preview_match');
+  assert.equal(blocked.reference.summary_match,true);
+  assert(!blocked.reference.description);
+  const mismatch=await checkTwItem(600030,item,withReference);
+  assert.equal(mismatch.status,'text_differs');
+  assert.equal(mismatch.reference.status,'preview_match');
+  assert.equal(mismatch.official.description,'+3');
+  assert.deepEqual(calls,[officialURL,officialURL,previewURL,officialURL,previewURL].map(url=>[url,'omit','error']));
+});
+
+test('foreign regions, wrong IDs, truncated previews and denied pages cannot count as a match',async t=>{
+  const responses=[preview(previewURL,'kRO'),preview(previewURL,'twRO',600031),
+    preview(previewURL+'/wrong'),preview(previewURL,'twRO',600030,'測試…'),new Response('',{status:403})];
+  t.mock.method(globalThis,'fetch',async url=>url===officialURL ? html('unknown'):responses.shift());
+  for (const status of ['unconfirmed','unconfirmed','unconfirmed','needs_review','unavailable']) {
+    const result=await checkTwItem(600030,item,withReference);
+    assert.equal(result.status,'unsupported_page');
+    assert.equal(result.reference.status,status);
   }
 });

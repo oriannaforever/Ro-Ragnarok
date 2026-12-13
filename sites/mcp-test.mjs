@@ -68,7 +68,7 @@ try {
 }
 
 // Simulated official host. No live traffic and no default permission to access it.
-const webServer = createRoServer({isOwner:async()=>allowed,enableGnjoy:true});
+const webServer = createRoServer({isOwner:async()=>allowed,enableGnjoy:true,enableRagnaPlace:true});
 const webClient = new Client({name:'gnjoy-contract',version:'1.0.0'});
 const [left,right] = InMemoryTransport.createLinkedPair();
 const originalFetch = globalThis.fetch;
@@ -76,6 +76,10 @@ let reads=0;
 try {
   globalThis.fetch = async url => {
     reads++;
+    if (reads === 2) {
+      assert.equal(url,'https://ragnaplace.com/zh-t/ro/tw/item/600030');
+      return new Response('',{status:403});
+    }
     assert.equal(url,'https://event.gnjoy.com.tw/Ro/RoItemSearch');
     return new Response('<table><tr><th>ID</th><th>名稱</th><th>說明</th></tr><tr><td>600030</td><td>測試</td><td>測試文字</td></tr></table>',{headers:{'content-type':'text/html'}});
   };
@@ -89,9 +93,10 @@ try {
   assert.deepEqual(tools.filter(t=>t.annotations.openWorldHint).map(t=>t.name),['get_item']);
   const {structuredContent:data}=await get();
   assert.equal(data.tw_check.status,'text_differs');
+  assert.equal(data.tw_check.reference.status,'unavailable');
   assert.equal(data.result.name,'黯淡冰晶雙手巨劍 [1]');
   assert.equal((await get({include_kro:true})).structuredContent.tw_check,undefined);
-  assert.equal(reads,1);
+  assert.equal(reads,2);
   console.log('MCP OK: simulated page, anonymous rejection, offline data preserved, mixed mode skipped');
 } finally {
   globalThis.fetch=originalFetch;

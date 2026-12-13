@@ -56,34 +56,42 @@ function records(doc,id) {
   return rows;
 }
 
-async function loadPage(url,signal) {
+class AccessDenied extends Error {}
+
+async function loadPage(url,signal,onlyHead=false) {
   const response = await fetch(url,{
     method:'GET',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
     signal,headers:{Accept:'text/html','Cache-Control':'no-cache'}
   });
   if (response.status !== 200 || response.redirected || (response.url && response.url !== url) ||
       !/^text\/html(?:\s*;|$)/i.test(response.headers.get('content-type') || '') ||
-      Number(response.headers.get('content-length')) > limit || !response.body) {
+      (!onlyHead && Number(response.headers.get('content-length')) > limit) || !response.body) {
     await response.body?.cancel();
-    throw Error('Official page unavailable');
+    if (response.status === 403) throw new AccessDenied();
+    throw Error('Page unavailable');
   }
   const decoder = new TextDecoder('utf-8',{fatal:true});
   let size = 0, html = '';
   for await (const chunk of response.body) {
     if ((size += chunk.byteLength) > limit) throw Error('Oversized page');
     html += decoder.decode(chunk,{stream:true});
+    if (onlyHead) {
+      const end = html.indexOf('</head>');
+      if (end >= 0 && end < 128 * 1024) return parse(html.slice(0,end+7));
+      if (size > 128 * 1024) throw Error('Oversized metadata');
+    }
   }
+  if (onlyHead) throw Error('Incomplete metadata');
   return parse(html + decoder.decode());
 }
 
 // The local result is for comparison only, never forwarded in the HTTP request.
-export async function checkTwItem(itemId,local) {
+async function checkOfficial(itemId,local,signal) {
   const result = {official_url:officialURL};
   if (!Number.isSafeInteger(itemId) || itemId <= 0 || itemId > 2147483647) {
     return {...result,status:'invalid_id'};
   }
   try {
-    const signal = AbortSignal.timeout(4000);
     const doc = await loadPage(officialURL,signal);
     let hits = records(doc,itemId);
     if (!hits.length) {
@@ -103,7 +111,48 @@ export async function checkTwItem(itemId,local) {
     if (compact(official.name) !== compact(local.name)) differences.push('name');
     if (compact(official.description) !== compact(local.description.join('\n'))) differences.push('description');
     return {...checked,status:differences.length ? 'text_differs' : 'text_match',differences};
-  } catch {
-    return {...result,status:'unavailable'};
+  } catch (error) {
+    return {...result,status:error instanceof AccessDenied ? 'access_denied' : 'unavailable'};
   }
+}
+
+// One public link preview only. No API, search, cookies, page scripts or persisted descriptions.
+async function checkReference(itemId,local,signal) {
+  const url = 'https://ragnaplace.com/zh-t/ro/tw/item/' + itemId;
+  const source = {provider:'RagnaPlace',region:'twRO',url};
+  try {
+    const page = await loadPage(url,signal,true);
+    const head = page.childNodes.find(n => n.tagName === 'html').childNodes.find(n => n.tagName === 'head');
+    const unique = (tag,key,value,field) => {
+      const found = head.childNodes.filter(n => n.tagName === tag && attr(n,key) === value);
+      return found.length === 1 ? attr(found[0],field) : undefined;
+    };
+    const title = unique('meta','property','og:title','content');
+    const suffix = ' (' + itemId + ') · 物品 / twRO - RagnaPlace';
+    if (unique('link','rel','canonical','href') !== url || !title?.endsWith(suffix)) {
+      return {...source,status:'unconfirmed'};
+    }
+    const name = title.slice(0,-suffix.length).trim();
+    if (!name || name.length > 100) return {...source,status:'unconfirmed'};
+    const checked = {...source,checked_at:new Date().toISOString(),item_id:itemId,name};
+    if (!local || local.item_id !== itemId) return {...checked,status:'reference_only'};
+    const summary = unique('meta','property','og:description','content');
+    const nameMatch = typeof local.name === 'string' && compact(name) === compact(local.name);
+    const comparable = summary && summary.length <= 4096 &&
+      Array.isArray(local.description) && local.description.length && compact(summary);
+    // A preview can be truncated, so a mismatch only signals a need for review.
+    const summaryMatch = comparable ? compact(summary) === compact(local.description.join('\n')) : null;
+    return {...checked,status:nameMatch && summaryMatch ? 'preview_match' : 'needs_review',
+      name_match:nameMatch,summary_match:summaryMatch};
+  } catch {
+    return {...source,status:'unavailable'};
+  }
+}
+
+export async function checkTwItem(itemId,local,{enableRagnaPlace=false}={}) {
+  const signal = AbortSignal.timeout(4000);
+  const primary = await checkOfficial(itemId,local,enableRagnaPlace === true ? AbortSignal.timeout(2600) : signal);
+  if (enableRagnaPlace !== true || signal.aborted ||
+      ['invalid_id','text_match','official_only'].includes(primary.status)) return primary;
+  return {...primary,reference:await checkReference(itemId,local,signal)};
 }

@@ -6,7 +6,7 @@
 
 直接查詢道具、技能或魔物 ID。要比較兩套裝備，請提供一套完整機體與一份差異。預設以台服資料加上鎖定版 USER 修訂計算。選用 include_kro 才會混入韓服資料。缺值時先確認，無法計算與零傷害分開處理。
 
-台服裝備說明優先查 [GNJOY 官方道具查詢](https://event.gnjoy.com.tw/Ro/RoItemSearch)。Python MCP 的 `tw_check` 提供官方入口。Node 配接器的選用連線功能尚待真實網站驗證，預設關閉。用戶端如有網頁權限，依[查證順序](plugin/skills/equipment/SKILL.md)核對。傷害計算仍依鎖定引擎，若有差異須另行標示。
+台服裝備說明優先查 [GNJOY 官方道具查詢](https://event.gnjoy.com.tw/Ro/RoItemSearch)。Python MCP 的 `tw_check` 提供官方入口。Node 配接器預設關閉外部讀取。已核對 RagnaPlace 台服單件預覽。GNJOY 仍需網頁驗證，官網資料未核實。用戶端如有網頁權限，依[查證順序](plugin/skills/equipment/SKILL.md)核對。傷害計算仍依鎖定引擎，若有差異須另行標示。
 
 | 類別 | 19 個工具 |
 |---|---|

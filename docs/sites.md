@@ -6,7 +6,7 @@
 
 - 部署記錄列出 17 項工具自檢，Worker MCP 對照 58/58、20 種職業 75/75。僅有摘要，未逐筆重驗。兩組單次傷害、道具 600030 名稱、核心版本、提交和資料版本均已與本機獨立基準核對。
 - 本倉庫以 Node MCP SDK 記憶體傳輸呼叫 Python，實測物理、魔法、換裝各 31 欄一致。精簡自測另在無網路、唯讀、非 root 的容器通過。這些證據無法代替線上 JavaScript 完整欄位對照、實際客戶端調用或遊戲實測。
-- 台服資料查證優先使用 [GNJOY](https://event.gnjoy.com.tw/Ro/RoItemSearch)。雲端開發環境未能取得真實頁面。模擬網頁測試通過，尚未驗收網站相容性或在已發布站點啟用。
+- 台服資料查證優先使用 [GNJOY](https://event.gnjoy.com.tw/Ro/RoItemSearch)。2026-12-14 雲端網路規則已生效。GNJOY 實際回應 HTTP 403 驗證頁。以這次回應重播官網失敗情境，並即時取得 [RagnaPlace 台服 600030](https://ragnaplace.com/zh-t/ro/tw/item/600030) 的公開連結預覽。名稱、說明摘要去除顏色碼及空白後與引擎一致。官網條目及已部署站點的連線仍未驗收。
 
 ## 一般聊天
 
@@ -42,4 +42,7 @@ python sites/package.py
 
 Node 參考實作 createRoServer({isOwner}) 預設不聯網。測試方法見 [P0.md](../sites/P0.md)。僅在確認網站條款、實際回應格式、主機授權及測試均滿足要求後，才由服務端加入 enableGnjoy: true。這個開關不接受工具輸入。開啟時只有 get_item 標為 openWorldHint，台服模式才會送出單一道具 ID。不得外送角色資料、登入狀態或查詢文字。isOwner 從平台驗證身份，每次清單或調用均需通過，禁止直接公開 bridge.mjs。
 
-配接器僅支援已標示欄位的公開 HTML 表格及原網址的 GET 查詢表單。僅接受 HTTPS 固定來源，禁止重導向，上限兩次讀取、每次 1 MiB，共用 4 秒逾時。拒絕未知格式及多重命中。文字吻合不構成效果腳本或遊戲內驗證。遇到失敗時回報官網未核實，保留快照與原始警告，不得改公式。
+配接器僅支援已標示欄位的公開 HTML 表格及原網址的 GET 查詢表單。僅接受 HTTPS 固定來源，禁止重導向，官方上限兩次讀取，每次 1 MiB。遇 HTTP 403 立即回報 access_denied，停止官方查詢。拒絕未知格式及多重命中。文字吻合不構成效果腳本或遊戲內驗證。遇到失敗時回報官網未核實，保留快照與原始警告，不得改公式。
+
+
+若伺服器另有權限，可同時設定 enableGnjoy: true 和 enableRagnaPlace: true。只在單件台服查詢遇到官方資料缺漏、衝突或無法存取時讀取 RagnaPlace 公開預覽一次。官方與第三方共用 4 秒逾時，前者最多 2.6 秒。只解析前 128 KiB 內的頁首，固定網址和台服 ID，拒絕重導向。tw_check.status 始終屬於官網，第三方結果僅見 tw_check.reference。預覽比對不能更新資料庫。禁止批量調用。若需使用 [RagnaPlace 資料 API](https://ragnaplace.com/zh-t/api)，須另行向該站申請並核准專案金鑰，本專案未配置或使用。
