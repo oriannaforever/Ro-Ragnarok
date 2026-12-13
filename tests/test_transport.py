@@ -185,7 +185,7 @@ class TransportTests(unittest.TestCase):
                 async with connect(url, token) as session:
                     r = await call(session, "calculate_build", build=f["build"], overrides=f["overrides"])
                     self.assertEqual(r["damage"]["total_damage"], f["reference"]["damage_total_damage"])
-                    return r["upstream_commit"]
+                    return r["source"]["upstream_commit"]
 
             async def concurrent():
                 return await asyncio.gather(compute(a, "physical"), compute(b, "magic"))

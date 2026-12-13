@@ -56,7 +56,7 @@
           "type": "boolean"
         },
         "limit": {
-          "default": 20,
+          "default": 5,
           "title": "Limit",
           "type": "integer"
         },
@@ -146,7 +146,7 @@
           "type": "integer"
         },
         "limit": {
-          "default": 20,
+          "default": 5,
           "title": "Limit",
           "type": "integer"
         },
@@ -211,7 +211,7 @@
           "type": "integer"
         },
         "limit": {
-          "default": 30,
+          "default": 5,
           "title": "Limit",
           "type": "integer"
         },
@@ -308,7 +308,7 @@
           "type": "boolean"
         },
         "limit": {
-          "default": 30,
+          "default": 5,
           "title": "Limit",
           "type": "integer"
         },
@@ -405,13 +405,18 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Run unmodified upstream core. Provide complete CharacterBuild with target stats and skill. Return native damage min/max, timing, breakdown, effects and warnings. A missing damage result is NOT zero damage.",
+    "description": "Return single-cast damage, timing and warnings. Set detailed=true for original status, breakdown and sources. Missing damage is not zero.",
     "inputSchema": {
       "properties": {
         "build": {
           "additionalProperties": true,
           "title": "Build",
           "type": "object"
+        },
+        "detailed": {
+          "default": false,
+          "title": "Detailed",
+          "type": "boolean"
         },
         "include_kro": {
           "default": false,
@@ -451,7 +456,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Independently calculate 1–24 candidate builds against baseline. Each variant has label and optional native patch and/or whole-slot equipment replacements. Prefer equipment for replacing items. Relative values only for comparable skill/target, never infer missing damage. Set detailed to retrieve full traces.",
+    "description": "Compare supplied variants {label,equipment} against base. Default budget 4. Use only the requested alternatives. Set detailed=true for traces.",
     "inputSchema": {
       "properties": {
         "base": {
@@ -468,6 +473,11 @@
           "default": false,
           "title": "Include Kro",
           "type": "boolean"
+        },
+        "max_variants": {
+          "default": 4,
+          "title": "Max Variants",
+          "type": "integer"
         },
         "overrides": {
           "anyOf": [
@@ -597,7 +607,7 @@
           "type": "boolean"
         },
         "limit": {
-          "default": 30,
+          "default": 5,
           "title": "Limit",
           "type": "integer"
         },
@@ -640,7 +650,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Evaluate Cartesian product of explicit whole-slot candidates (up to 256), with native set effects. Reports failures/warnings separately. Maximum/minimum/midrange, not DPS. No global-best guarantee.",
+    "description": "Evaluate Cartesian product of explicit whole-slot candidates (default budget 16), with native set effects. Reports failures/warnings separately. Maximum/minimum/midrange, not DPS. No global-best guarantee.",
     "inputSchema": {
       "properties": {
         "base": {
@@ -672,7 +682,7 @@
           "type": "boolean"
         },
         "max_evaluations": {
-          "default": 256,
+          "default": 16,
           "title": "Max Evaluations",
           "type": "integer"
         },
@@ -695,7 +705,7 @@
           "title": "Overrides"
         },
         "top": {
-          "default": 10,
+          "default": 3,
           "title": "Top",
           "type": "integer"
         }

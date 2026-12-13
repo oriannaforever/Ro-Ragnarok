@@ -83,10 +83,22 @@ async def contract(url):
                 args = dict(build=created["build"], overrides=created["overrides"])
                 if case == "physical":
                     base, overrides = args["build"], args["overrides"]
-            out = await use("calculate_build", **args)
+            out = await use("calculate_build", detailed=True, **args)
             check = check_native(out, fixture)
             verify(check["all_match"], case)
             results[case] = [out["damage"]["total_damage_min"], out["damage"]["total_damage"]]
+        brief = await use("calculate_build", build=base, overrides=overrides)
+        verify(
+            brief["damage"]["total_damage"] == results["physical"][1] and "effect_trace" not in brief,
+            "compact result",
+        )
+        verify(len(json.dumps(brief)) < len(json.dumps(out)) // 4, "oversize summary")
+        page = await use("get_enchants", item_id=600030, slot_id=2, limit=1)
+        slots = page["result"]["slots"]
+        verify(
+            len(slots) == 1 and slots[0]["slot_id"] == 2 and len(slots[0]["entries"]) == 1,
+            "enchant pagination",
+        )
         batch = await use(
             "compare_builds",
             base=base,
@@ -118,9 +130,9 @@ async def contract(url):
             overrides=overrides,
         )
         await reject(
-            "compare_builds", base=base, overrides=overrides, variants=[{"label": str(i)} for i in range(25)]
+            "compare_builds", base=base, overrides=overrides, variants=[{"label": str(i)} for i in range(5)]
         )
-        await reject("optimize_equipment", base=base, groups={"鞋子": [None] * 257}, overrides=overrides)
+        await reject("optimize_equipment", base=base, groups={"鞋子": [None] * 17}, overrides=overrides)
         verify(names == TOOLS, "Untested tools")
         print(
             json.dumps(

@@ -8,7 +8,7 @@ import os
 import resource
 import time
 from contextlib import contextmanager
-from functools import wraps
+from functools import lru_cache, wraps
 from threading import BoundedSemaphore
 
 CTX = mp.get_context("forkserver")
@@ -20,6 +20,30 @@ if not 0 < TIMEOUT <= 120:
     raise ValueError("RO_TIMEOUT must be in (0,120]")
 
 
+@contextmanager
+def batch_lookup(name, mode):
+    """Reuse only raw CSV lookups inside a single disposable worker, never results."""
+    if name not in ("compare_builds", "optimize_equipment"):
+        yield
+        return
+    import engine
+
+    core, _, _ = engine.load_engine(mode)
+    original = core.stage17_get_skill_row
+    read = lru_cache(maxsize=256)(original)
+
+    def lookup(data_dir, skill_id):
+        row = read(data_dir, skill_id)
+        # Pinned CSV rows contain scalar values. Preserve native copy semantics.
+        return None if row is None else row.copy()
+
+    core.stage17_get_skill_row = lookup
+    try:
+        yield
+    finally:
+        core.stage17_get_skill_row = original
+
+
 def invoke(pipe, name, args, timeout):
     # Per-process ceilings also apply when rootless Docker has no cgroup driver.
     ceiling = 768 * 1024 * 1024
@@ -29,7 +53,8 @@ def invoke(pipe, name, args, timeout):
     from server import FUNCTIONS
 
     try:
-        data = FUNCTIONS[name](**args)
+        with batch_lookup(name, args.get("include_kro", False)):
+            data = FUNCTIONS[name](**args)
         if name in (
             "compare_builds",
             "generate_equipment_candidates",

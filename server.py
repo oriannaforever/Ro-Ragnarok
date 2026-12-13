@@ -57,7 +57,7 @@ def engine_info(include_kro: bool = False) -> dict[str, Any]:
 def search_items(
     query: str,
     part: str | None = None,
-    limit: int = 20,
+    limit: int = 5,
     offset: int = 0,
     field_type: str = "裝備",
     equipped_item_id: int | None = None,
@@ -82,15 +82,32 @@ def get_enchants(
     slot_id: int | None = None,
     query: str = "",
     offset: int = 0,
-    limit: int = 20,
+    limit: int = 5,
 ) -> dict[str, Any]:
     """Get upstream enchant table, slots, conditions and entries. Missing table is explicit. Use slot_id and query for smaller pages."""
-    return lookup(include_kro, engine.enchant(item_id, include_kro))
+    table = engine.enchant(item_id, include_kro)
+    if not table:
+        return lookup(include_kro, None)
+    slots = []
+    for slot in table["slots"]:
+        if slot_id is not None and slot["slot_id"] != slot_id:
+            continue
+        rows = [v for v in slot["entries"] if query.casefold() in v["name"].casefold()]
+        start = max(0, offset)
+        slots.append(
+            {
+                **slot,
+                "total": len(rows),
+                "offset": start,
+                "entries": rows[start : start + max(1, min(limit, 100))],
+            }
+        )
+    return lookup(include_kro, {**table, "slots": slots})
 
 
 @worker.register(mcp, READ)
 def search_skills(
-    query: str = "", job_id: int = 0, limit: int = 30, include_kro: bool = False, buffs: bool = False
+    query: str = "", job_id: int = 0, limit: int = 5, include_kro: bool = False, buffs: bool = False
 ) -> dict[str, Any]:
     """Search attack skills by job and keyword. Set buffs=true for all-job BUFF IDs, names and exclusions."""
     if buffs:
@@ -111,7 +128,7 @@ def search_jobs(query: str = "", include_kro: bool = False) -> dict[str, Any]:
 
 
 @worker.register(mcp, READ)
-def search_monsters(query: str = "", limit: int = 30, include_kro: bool = False) -> dict[str, Any]:
+def search_monsters(query: str = "", limit: int = 5, include_kro: bool = False) -> dict[str, Any]:
     """Find monsters in the upstream preset list. Does not imply detailed stats exist."""
     return lookup(include_kro, engine.monsters(query, limit, include_kro))
 
@@ -132,10 +149,26 @@ def prepare_build(
 
 @worker.register(mcp, READ)
 def calculate_build(
-    build: dict[str, Any], overrides: dict[str, Any] | None = None, include_kro: bool = False
+    build: dict[str, Any],
+    overrides: dict[str, Any] | None = None,
+    include_kro: bool = False,
+    detailed: bool = False,
 ) -> dict[str, Any]:
-    """Run unmodified upstream core. Provide complete CharacterBuild with target stats and skill. Return native damage min/max, timing, breakdown, effects and warnings. A missing damage result is NOT zero damage."""
-    return engine.calculate(build, overrides, include_kro)
+    """Return single-cast damage, timing and warnings. Set detailed=true for original status, breakdown and sources. Missing damage is not zero."""
+    result = engine.calculate(build, overrides, include_kro)
+    if detailed:
+        return result
+    damage = result.get("damage")
+    card = {k: result[k] for k in ("source", "core_version", "damage_available", "warnings", "eligibility")}
+    card["aspd"] = result["status"].get("aspd", {}).get("value")
+    card["damage"] = None
+    if result["damage_available"]:
+        timing = damage.get("skill_timing") or {}
+        card["damage"] = {
+            k: damage.get(k) for k in ("total_damage_min", "total_damage", "skill", "base", "monster")
+        }
+        card["damage"]["skill_timing"] = {k: v for k, v in timing.items() if k not in ("raw", "modifiers")}
+    return card
 
 
 @worker.register(mcp, READ)
@@ -145,8 +178,11 @@ def compare_builds(
     overrides: dict[str, Any] | None = None,
     include_kro: bool = False,
     detailed: bool = False,
+    max_variants: int = 4,
 ) -> dict[str, Any]:
-    """Independently calculate 1–24 candidate builds against baseline. Each variant has label and optional native patch and/or whole-slot equipment replacements. Prefer equipment for replacing items. Relative values only for comparable skill/target, never infer missing damage. Set detailed to retrieve full traces."""
+    """Compare supplied variants {label,equipment} against base. Default budget 4. Use only the requested alternatives. Set detailed=true for traces."""
+    if not 1 <= max_variants <= 24 or len(variants) > max_variants:
+        raise ValueError("Narrow the comparison or explicitly set a variant budget up to 24")
     return engine.compare(base, variants, overrides, include_kro, detailed)
 
 
@@ -163,7 +199,7 @@ def generate_equipment_candidates(
     slot: str,
     query: str = "",
     offset: int = 0,
-    limit: int = 30,
+    limit: int = 5,
     refine: int = 0,
     grade: str = "N",
     cards: list[int | str] | None = None,
@@ -179,11 +215,11 @@ def optimize_equipment(
     groups: dict[str, list[dict[str, Any] | None]],
     overrides: dict[str, Any] | None = None,
     include_kro: bool = False,
-    top: int = 10,
+    top: int = 3,
     objective: str = "maximum",
-    max_evaluations: int = 256,
+    max_evaluations: int = 16,
 ) -> dict[str, Any]:
-    """Evaluate Cartesian product of explicit whole-slot candidates (up to 256), with native set effects. Reports failures/warnings separately. Maximum/minimum/midrange, not DPS. No global-best guarantee."""
+    """Evaluate Cartesian product of explicit whole-slot candidates (default budget 16), with native set effects. Reports failures/warnings separately. Maximum/minimum/midrange, not DPS. No global-best guarantee."""
     return analysis.optimize(base, groups, overrides, include_kro, top, objective, max_evaluations)
 
 

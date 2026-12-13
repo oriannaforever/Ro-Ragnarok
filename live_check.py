@@ -74,6 +74,7 @@ async def mcp_check(url, fixture):
         actual = await call(
             session,
             "calculate_build",
+            detailed=True,
             build=fixture["build"],
             overrides=fixture["overrides"],
             include_kro=fixture.get("include_kro", False),
