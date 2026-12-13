@@ -29,6 +29,15 @@ try {
   await assert.rejects(run('unknown'), /Unknown tool/);
   const item = await run('get_item',{item_id:600030});
   assert.equal(item.result.name,'黯淡冰晶雙手巨劍 [1]');
+  assert.deepEqual(item.tw_check,{
+    official_url:'https://event.gnjoy.com.tw/Ro/RoItemSearch',
+    status:'not_checked',
+  });
+  const missing = await run('search_items',{query:'9999999'});
+  assert.equal(missing.available,false);
+  assert.deepEqual(missing.tw_check,item.tw_check);
+  const mixed = await run('get_item',{item_id:600030,include_kro:true});
+  assert.equal(mixed.tw_check,undefined);
   const spec = JSON.parse(readFileSync(new URL('./fixtures/physical.json',import.meta.url)));
   const {build,overrides} = await run('create_character_build',spec);
   const {damage} = await run('calculate_build',{build,overrides});

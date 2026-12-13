@@ -30,7 +30,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Search upstream equipment; use native field_type (e.g. 裝備 or 卡片) and pagination. Search results are previews.",
+    "description": "Search pinned equipment previews (裝備 or 卡片). For TW item facts check GNJOY first when browsing is available. No live checks here.",
     "inputSchema": {
       "properties": {
         "equipped_item_id": {
@@ -101,7 +101,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Fetch full original item description and effect script, not just the 320-character search preview.",
+    "description": "Read pinned item description and script. For TW check GNJOY first. Only cross-check gaps, access failures or conflicts with third parties. This tool is offline.",
     "inputSchema": {
       "properties": {
         "include_kro": {

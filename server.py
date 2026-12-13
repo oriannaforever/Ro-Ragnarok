@@ -35,13 +35,20 @@ mcp = FastMCP(
 )
 
 
-def lookup(mode, data):
-    return {
+def lookup(mode, data, *, equipment=False):
+    reply = {
         "source": engine.provenance(mode),
         "available": data is not None
         and (data.get("available", True) if isinstance(data, dict) else bool(data)),
         "result": data,
     }
+    # A reference for the client, never evidence that the worker contacted GNJOY.
+    if equipment and not mode:
+        reply["tw_check"] = {
+            "official_url": "https://event.gnjoy.com.tw/Ro/RoItemSearch",
+            "status": "not_checked",
+        }
+    return reply
 
 
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
@@ -63,16 +70,17 @@ def search_items(
     equipped_item_id: int | None = None,
     include_kro: bool = False,
 ) -> dict[str, Any]:
-    """Search upstream equipment; use native field_type (e.g. 裝備 or 卡片) and pagination. Search results are previews."""
-    return lookup(
-        include_kro, engine.search(query, part, limit, include_kro, offset, field_type, equipped_item_id)
-    )
+    """Search pinned equipment previews (裝備 or 卡片). For TW item facts check GNJOY first when browsing is available. No live checks here."""
+    page = engine.search(query, part, limit, include_kro, offset, field_type, equipped_item_id)
+    reply = lookup(include_kro, page, equipment=True)
+    reply["available"] = page["total"] > 0
+    return reply
 
 
 @worker.register(mcp, READ)
 def get_item(item_id: int, include_kro: bool = False) -> dict[str, Any]:
-    """Fetch full original item description and effect script, not just the 320-character search preview."""
-    return lookup(include_kro, engine.item(item_id, include_kro))
+    """Read pinned item description and script. For TW check GNJOY first. Only cross-check gaps, access failures or conflicts with third parties. This tool is offline."""
+    return lookup(include_kro, engine.item(item_id, include_kro), equipment=True)
 
 
 @worker.register(mcp, READ)
@@ -87,7 +95,7 @@ def get_enchants(
     """Get upstream enchant table, slots, conditions and entries. Missing table is explicit. Use slot_id and query for smaller pages."""
     table = engine.enchant(item_id, include_kro)
     if not table:
-        return lookup(include_kro, None)
+        return lookup(include_kro, None, equipment=True)
     slots = []
     for slot in table["slots"]:
         if slot_id is not None and slot["slot_id"] != slot_id:
@@ -102,7 +110,7 @@ def get_enchants(
                 "entries": rows[start : start + max(1, min(limit, 100))],
             }
         )
-    return lookup(include_kro, {**table, "slots": slots})
+    return lookup(include_kro, {**table, "slots": slots}, equipment=True)
 
 
 @worker.register(mcp, READ)
