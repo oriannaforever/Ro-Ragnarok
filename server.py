@@ -55,8 +55,12 @@ READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=F
 
 
 @worker.register(mcp, READ)
-def engine_info(include_kro: bool = False) -> dict[str, Any]:
-    """Get native data version, commit, legal slot keys and stat field names. include_kro loads the upstream mixed data mode, not a verified exclusive Korean server."""
+def engine_info(include_kro: bool = False, verify: bool = False) -> dict[str, Any]:
+    """Get native versions, slot keys and stats. include_kro mixes servers. Only for explicit client tests, verify=true checks one pinned TW item and recomputes physical and magic examples, returning a fresh receipt instead of metadata."""
+    if verify:
+        if include_kro:
+            raise ValueError("The device check requires TW mode")
+        return build_tools.device_check()
     return engine.info(include_kro)
 
 

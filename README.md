@@ -1,12 +1,12 @@
 # RO 裝備計算器 MCP · 0.6.0-alpha.1
 
-私人開發版。非官方第三方整合，與 Gravity、遊戲營運商及上游作者無隸屬關係。模型結果僅供參考。尚未在 ChatGPT 網頁安裝或公開發行。
+私人開發版。非官方第三方整合，與 Gravity、遊戲營運商及上游作者無隸屬關係。模型結果僅供參考。擁有者提供的紀錄顯示 Sites 第 2 版已私人安裝。此倉庫維護 Python 參考實作，線上 JavaScript 版另行部署。詳見[驗收範圍](docs/sites.md)。
 
 ## 使用
 
 直接查詢道具、技能或魔物 ID。要比較兩套裝備，請提供一套完整機體與一份差異。預設以台服資料加上鎖定版 USER 修訂計算。選用 include_kro 才會混入韓服資料。缺值時先確認，無法計算與零傷害分開處理。
 
-台服裝備說明優先查 [GNJOY 官方道具查詢](https://event.gnjoy.com.tw/Ro/RoItemSearch)。MCP 的 `tw_check` 提供官方入口，工具本身離線查表。用戶端如有網頁權限，依[查證順序](plugin/skills/equipment/SKILL.md)核對。傷害計算仍依鎖定引擎，若有差異須另行標示。
+台服裝備說明優先查 [GNJOY 官方道具查詢](https://event.gnjoy.com.tw/Ro/RoItemSearch)。Python MCP 的 `tw_check` 提供官方入口。Node 配接器的選用連線功能尚待真實網站驗證，預設關閉。用戶端如有網頁權限，依[查證順序](plugin/skills/equipment/SKILL.md)核對。傷害計算仍依鎖定引擎，若有差異須另行標示。
 
 | 類別 | 19 個工具 |
 |---|---|

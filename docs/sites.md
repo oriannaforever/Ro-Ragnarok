@@ -1,15 +1,39 @@
-# Plus 私人 Sites 路徑
+# Plus 私人 Sites 驗收
 
-依 [Sites 使用說明](https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites) 與 [託管插件](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites)，Plus 目前包含 Sites 託管，建立與修改使用 Codex 額度。帳戶上限及當下費用提示優先。未經確認不得付費或分享。
+## 已安裝版本與本倉庫
 
-維護者先在已授權的開發目錄執行 python sites/package.py，生成 dist/RO-Sites-Private.zip。打包器驗證上游完整樹，再為實際必要子集建立獨立 SHA-256 清單，保留上游 LICENSE 取得步驟。上游檔案、憑證、使用者資料與兩個外部 Worker 相關工具不放入建置包。由 server.py 及 docs/tools.json 產生 17 個函式和描述。修改任一介面後需重建並測試。
+依擁有者提供的 2026-12-14 第 2 版部署記錄，Sites 已安裝且僅本人可用。其 JavaScript 版由另一個私有開發環境部署，原始碼提交不在本倉庫。變更此處的 Python 程式不會自動更新該站。不要將私人網址、完整記錄、個人識別資料或遊戲資料庫提交到 Git。
 
-在網頁「Work」上傳建置包，提及 @Sites，要求依 START.md 建立僅自己可用的 MCP 插件預覽。先確認帳號和執行環境相容。這不是遠端連線插件 ZIP。此工作區已實測 Linux、Node 24、Python 3.12 標準庫的私有後端，未實測 Sites 的原生註冊、跨裝置調用或託管相容性。不要將本地端口填進 Sites。不符合要求時保留未發布狀態。
+- 部署記錄列出 17 項工具自檢，Worker MCP 對照 58/58、20 種職業 75/75。僅有摘要，未逐筆重驗。兩組單次傷害、道具 600030 名稱、核心版本、提交和資料版本均已與本機獨立基準核對。
+- 本倉庫以 Node MCP SDK 記憶體傳輸呼叫 Python，實測物理、魔法、換裝各 31 欄一致。精簡自測另在無網路、唯讀、非 root 的容器通過。這些證據無法代替線上 JavaScript 完整欄位對照、實際客戶端調用或遊戲實測。
+- 台服資料查證優先使用 [GNJOY](https://event.gnjoy.com.tw/Ro/RoItemSearch)。雲端開發環境未能取得真實頁面。模擬網頁測試通過，尚未驗收網站相容性或在已發布站點啟用。
 
-預覽測試通過且確定限本人後，擁有者才可私人部署，從插件卡安裝並連接。依 [插件說明](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) 各端支援可能不同。三端分別選同帳號和工作區，新聊天 @RO 裝備計算器 查 600030 並檢查工具呼叫。未支援的客戶端可嘗試瀏覽器版。
+## 一般聊天
 
-## MCP 註冊與檢查
+使用同一帳號及工作區，在網頁、電腦及手機各開一個新對話，選取「RO 裝備計算器」後送出下列訊息。
 
-新版建置包加入 Node 22+ MCP SDK 配接器。依 START.md 於私人伺服器端建置，沿用平台的傳輸及身份驗證。mcp.mjs 會在工具清單和每次呼叫時重新檢查 isOwner，未注入該函式會拒絕建立。不可直接把 bridge.mjs 暴露給客戶端。平台若無法提供可信身份，應停止部署。
+> 執行 engine_info，verify=true。只回報物品名、物理和魔法傷害區間及是否通過。
 
-npm test 已在解壓後的 Linux 環境以 SDK 記憶體傳輸驗證初始化、17 項唯讀工具、無權身份、輸入過濾、實際道具查詢、物理計算及撤權。這項測試不需要帳號或網路監聽。Sites 真實授權、傳輸與網頁、電腦和手機仍需分別驗收。
+分別確認有本次工具調用和對照結果。道具 600030 為黯淡冰晶雙手巨劍 [1]，物理 1,854,496–1,974,270，魔法 809,520–1,114,656。不要將測試答案放在測試問題中。若未出現調用或該端不支援，保留待驗狀態。只保留端別、時間、版本、是否有調用和結果。不要收集登入畫面、憑證或裝置識別碼。
+
+依 [Sites 說明](https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites)、[託管插件](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites) 與[插件支援範圍](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt)，實際功能取決於帳戶、客戶端及平台額度。已安裝版本無須重新上傳插件或分享。未經確認不得付費或公開。
+
+## 維護者複驗
+
+在具備授權的私人環境按 docs/deploy.md 準備鎖定資料和 .private/native。若已備妥，直接執行以下檢查。
+
+```sh
+sha256sum -c fixtures/native.sha256
+node sites/reference.mjs | diff -u fixtures/verification.json -
+python sites/package.py
+```
+
+**RO-Sites-P0.zip** 適用於已存在的 JavaScript 站點。附帶 [P0.md](../sites/P0.md)、校驗程式、模擬網頁測試、三份合成輸入及參考摘要。保留既有部署，使用站點真實分派程式執行核對。若修改線上程式，需先驗證私有預覽和回滾點，再由擁有者確認費用及存取範圍、私下更新。
+
+**RO-Sites-Private.zip** 是本機參考實作的原始碼包，需 Linux、Node.js 22+、Python 3.12 及子進程權限。依包內 START.md 於私有建置環境執行 prepare.py、npm ci --ignore-scripts --no-fund、npm test。17 項唯讀工具取自 server.py 和 docs/tools.json。套件不含上游資料、使用者資料、憑證或外部 Worker。程式碼有變動時先重建並複驗。此包不能直接匯入插件目錄。
+
+## 可選的 GNJOY 查詢
+
+Node 參考實作 createRoServer({isOwner}) 預設不聯網。測試方法見 [P0.md](../sites/P0.md)。僅在確認網站條款、實際回應格式、主機授權及測試均滿足要求後，才由服務端加入 enableGnjoy: true。這個開關不接受工具輸入。開啟時只有 get_item 標為 openWorldHint，台服模式才會送出單一道具 ID。不得外送角色資料、登入狀態或查詢文字。isOwner 從平台驗證身份，每次清單或調用均需通過，禁止直接公開 bridge.mjs。
+
+配接器僅支援已標示欄位的公開 HTML 表格及原網址的 GET 查詢表單。僅接受 HTTPS 固定來源，禁止重導向，上限兩次讀取、每次 1 MiB，共用 4 秒逾時。拒絕未知格式及多重命中。文字吻合不構成效果腳本或遊戲內驗證。遇到失敗時回報官網未核實，保留快照與原始警告，不得改公式。

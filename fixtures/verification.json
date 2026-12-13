@@ -1,0 +1,152 @@
+{
+  "source": {
+    "commit": "28e122903326b24bb718d0b81764013688f114bc",
+    "version": "v0.22.13",
+    "data_tree": "f0b3a58e5955bca8a6db84ad48419f343b111954",
+    "data_version": "v0.1.39-260209"
+  },
+  "physical": {
+    "input_sha256": "75830cea06c76f61bd5b871deb5ceabdf7b41d9c5727ad897b5b76061b7ff787",
+    "fields": {
+      "damage.total_damage_min": 1854496,
+      "damage.total_damage": 1974270,
+      "damage.skill.skill_id": 5208,
+      "damage.skill.level": 5,
+      "damage.skill.hits": 2,
+      "damage.skill.attack_type": "physical",
+      "damage.skill.attack_element": 0,
+      "damage.monster": {
+        "sha256": "e9c93a36e80d66c9353414cf1a9c682ac5dec7ad86beac0db3eba0815fd0f59f"
+      },
+      "damage.segments": {
+        "sha256": "947766dbba9a29f7921bd52fb999075fe047a74296691ede633cb68f1f7fe6b6"
+      },
+      "damage.breakdown.rows": {
+        "sha256": "8e8254c62eeb5197a5499b4a7f39b3fcd513b975259844a2a8166079c916b56b"
+      },
+      "equipment.triggered_combo_ids": {
+        "sha256": "b8f29c03db369d03374990f53956004895581e2a68b0d3ad3751199c9c6be72e"
+      },
+      "stat_summary": {
+        "sha256": "2c60d07ca596f6c435e34a59a9546dacd1a3e0138d53e0f4e97114801c5e8bce"
+      },
+      "status.aspd.value": 173.815,
+      "status.hpsp.mhp": 84004,
+      "status.hpsp.msp": 5209,
+      "damage.base.front_atk": 1378,
+      "damage.base.weapon_atk_min": 681,
+      "damage.base.weapon_atk_max": 794,
+      "damage.base.magic_min": 488,
+      "damage.base.magic_max": 950,
+      "damage.base.total_patk": 60,
+      "damage.base.total_smatk": 28,
+      "damage.base.def_multiplier": 0.9955223880597015,
+      "damage.base.res_multiplier": 1,
+      "damage.base.mdef_multiplier": 0.9571428571428572,
+      "damage.base.mres_multiplier": 1,
+      "damage.skill_timing.fixed_cast_seconds": 0,
+      "damage.skill_timing.variable_cast_seconds": 0,
+      "damage.skill_timing.global_post_delay_seconds": 0.2425,
+      "damage.skill_timing.cooldown_seconds": 0.7,
+      "warnings": {
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    }
+  },
+  "magic": {
+    "input_sha256": "98b9a93c6f82567c1ea01cdb2f9b46e0b10a838a4ffb7576bb65f5767692501d",
+    "fields": {
+      "damage.total_damage_min": 809520,
+      "damage.total_damage": 1114656,
+      "damage.skill.skill_id": 5216,
+      "damage.skill.level": 5,
+      "damage.skill.hits": 8,
+      "damage.skill.attack_type": "magic",
+      "damage.skill.attack_element": 1,
+      "damage.monster": {
+        "sha256": "6d79074dc95e14bc359c21f68e6218422f37a666e7ec026c371c6f933476796d"
+      },
+      "damage.segments": {
+        "sha256": "224c8b3a40ec5c995a890206173e7d02ebf2446e6fadd590a80465c3b4b09bfd"
+      },
+      "damage.breakdown.rows": {
+        "sha256": "12766fbb019b066278bb45adc8e2442027b52d2af09280abc21ec130cf910943"
+      },
+      "equipment.triggered_combo_ids": {
+        "sha256": "aab269b82742b632f79962ac2e3c5285c7dff559cde40313c4160bed2f93070e"
+      },
+      "stat_summary": {
+        "sha256": "5aeb73283ce84c47941758bc13f9eba682972ca6b9b68e0af333b67f377ce115"
+      },
+      "status.aspd.value": 168.834,
+      "status.hpsp.mhp": 73494,
+      "status.hpsp.msp": 9103,
+      "damage.base.front_atk": 320,
+      "damage.base.weapon_atk_min": 349,
+      "damage.base.weapon_atk_max": 424,
+      "damage.base.magic_min": 1278,
+      "damage.base.magic_max": 1760,
+      "damage.base.total_patk": 28,
+      "damage.base.total_smatk": 62,
+      "damage.base.def_multiplier": 0.5825737265415549,
+      "damage.base.res_multiplier": 0.5555555555555556,
+      "damage.base.mdef_multiplier": 0.5455445544554456,
+      "damage.base.mres_multiplier": 0.5555555555555556,
+      "damage.skill_timing.fixed_cast_seconds": 1.5,
+      "damage.skill_timing.variable_cast_seconds": 0.314889,
+      "damage.skill_timing.global_post_delay_seconds": 0.7275,
+      "damage.skill_timing.cooldown_seconds": 5,
+      "warnings": {
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    }
+  },
+  "swapped": {
+    "input_sha256": "a9bb4a22715bce56fee1692848ed1e352a45acb15ce319bfd91c23a0841fc1ed",
+    "fields": {
+      "damage.total_damage_min": 919988,
+      "damage.total_damage": 976106,
+      "damage.skill.skill_id": 5208,
+      "damage.skill.level": 5,
+      "damage.skill.hits": 2,
+      "damage.skill.attack_type": "physical",
+      "damage.skill.attack_element": 0,
+      "damage.monster": {
+        "sha256": "e9c93a36e80d66c9353414cf1a9c682ac5dec7ad86beac0db3eba0815fd0f59f"
+      },
+      "damage.segments": {
+        "sha256": "db797d1a694996e5154b11d3312e524def735b0d6506a26e7792b216cfea2cad"
+      },
+      "damage.breakdown.rows": {
+        "sha256": "ba79ccc773d0c002c690ad9abd25752cfc73095569db19a6ebcbfe0b62fba724"
+      },
+      "equipment.triggered_combo_ids": {
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "stat_summary": {
+        "sha256": "8ba8d78585d92187fd6179266b342db269f9d44331f8833aac00c78d595cd636"
+      },
+      "status.aspd.value": 173.038,
+      "status.hpsp.mhp": 84004,
+      "status.hpsp.msp": 4709,
+      "damage.base.front_atk": 1368,
+      "damage.base.weapon_atk_min": 506,
+      "damage.base.weapon_atk_max": 620,
+      "damage.base.magic_min": 391,
+      "damage.base.magic_max": 661,
+      "damage.base.total_patk": 33,
+      "damage.base.total_smatk": 4,
+      "damage.base.def_multiplier": 0.9955223880597015,
+      "damage.base.res_multiplier": 1,
+      "damage.base.mdef_multiplier": 0.9571428571428572,
+      "damage.base.mres_multiplier": 1,
+      "damage.skill_timing.fixed_cast_seconds": 0,
+      "damage.skill_timing.variable_cast_seconds": 0,
+      "damage.skill_timing.global_post_delay_seconds": 0.25,
+      "damage.skill_timing.cooldown_seconds": 0.7,
+      "warnings": {
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    }
+  }
+}

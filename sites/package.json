@@ -2,10 +2,15 @@
   "name": "ro-sites-private",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
-  "scripts": { "test": "node mcp-test.mjs" },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test gnjoy-test.mjs && node mcp-test.mjs"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "ajv": "8.20.0"
+    "ajv": "8.20.0",
+    "parse5": "8.1.1"
   }
 }

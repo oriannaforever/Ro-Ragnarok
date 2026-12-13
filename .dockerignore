@@ -15,3 +15,6 @@
 !validation.py
 !warmup.py
 !worker.py
+!fixtures/physical.json
+!fixtures/magic.json
+!fixtures/verification.json

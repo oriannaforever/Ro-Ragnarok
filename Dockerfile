@@ -5,6 +5,8 @@ RUN --network=none --mount=type=bind,source=.private/wheels,target=/wheels \
     python -m pip install --no-cache-dir --no-index --only-binary=:all: --find-links=/wheels -r requirements.txt \
     && python -m pip check
 COPY --chmod=0444 analysis_tools.py build_tools.py engine.py gateway.py integrity.py landgris.py parity.py server.py validation.py warmup.py worker.py ./
+COPY --chmod=0444 fixtures/physical.json fixtures/magic.json fixtures/verification.json ./fixtures/
+RUN chmod 0555 ./fixtures
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOST=0.0.0.0 PORT=8765 RO_UPSTREAM=/native RO_ACCESS_FILE=/run/secrets/access.json
 USER 10001:10001
 EXPOSE 8765

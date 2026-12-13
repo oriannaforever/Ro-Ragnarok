@@ -5,12 +5,17 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Get native data version, commit, legal slot keys and stat field names. include_kro loads the upstream mixed data mode, not a verified exclusive Korean server.",
+    "description": "Get native versions, slot keys and stats. include_kro mixes servers. Only for explicit client tests, verify=true checks one pinned TW item and recomputes physical and magic examples, returning a fresh receipt instead of metadata.",
     "inputSchema": {
       "properties": {
         "include_kro": {
           "default": false,
           "title": "Include Kro",
+          "type": "boolean"
+        },
+        "verify": {
+          "default": false,
+          "title": "Verify",
           "type": "boolean"
         }
       },

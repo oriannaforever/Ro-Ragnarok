@@ -3,9 +3,9 @@
 import ast
 import hashlib
 import json
-from pathlib import Path
 import sys
-from zipfile import ZipFile, ZIP_DEFLATED
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -25,14 +25,21 @@ def build():
     files += [
         p.relative_to(integrity.UPSTREAM).as_posix()
         for p in (integrity.UPSTREAM / "data").rglob("*")
-        if p.is_file() and "__pycache__" not in p.parts and p.name not in {"default.txt", "default.json"}
+        if p.is_file()
+        and "__pycache__" not in p.parts
+        and p.name not in {"default.txt", "default.json"}
     ]
-    hashes = {s: hashlib.sha256((integrity.UPSTREAM / s).read_bytes()).hexdigest() for s in sorted(files)}
+    hashes = {
+        s: hashlib.sha256((integrity.UPSTREAM / s).read_bytes()).hexdigest()
+        for s in sorted(files)
+    }
     digest = hashlib.sha256(
         b"".join(k.encode() + b"\0" + bytes.fromhex(h) for k, h in hashes.items())
     ).hexdigest()
     tools = [
-        t for t in json.loads((ROOT / "docs/tools.json").read_text()) if not t["name"].startswith("landgris_")
+        t
+        for t in json.loads((ROOT / "docs/tools.json").read_text())
+        if not t["name"].startswith("landgris_")
     ]
     names = {t["name"] for t in tools}
     # Copy only the original static functions, without the HTTP registration decorators.
@@ -44,7 +51,12 @@ def build():
     if len(functions) != len(names) + 1 or len(names) != 17:
         raise RuntimeError("Review tool inventory")
     source = "from typing import Any\nimport engine, build_tools, analysis_tools as analysis\nfrom parity import compare_snapshots\n"
-    source += "\n\n".join(functions) + "\nTOOLS={f.__name__:f for f in (" + ",".join(sorted(names)) + ")}\n"
+    source += (
+        "\n\n".join(functions)
+        + "\nTOOLS={f.__name__:f for f in ("
+        + ",".join(sorted(names))
+        + ")}\n"
+    )
     target = ROOT / "dist/RO-Sites-Private.zip"
     target.parent.mkdir(exist_ok=True)
     with ZipFile(target, "w", compression=ZIP_DEFLATED) as z:
@@ -59,16 +71,41 @@ def build():
             "fixtures/physical.json",
             "fixtures/magic.json",
             "fixtures/replacement.json",
+            "fixtures/verification.json",
         ]:
             z.write(ROOT / name, name)
-        for name in ["prepare.py", "invoke.py", "bridge.mjs", "smoke.mjs", "mcp.mjs", "mcp-test.mjs", "package.json", "package-lock.json", "START.md"]:
+        for name in [
+            "prepare.py",
+            "invoke.py",
+            "bridge.mjs",
+            "smoke.mjs",
+            "gnjoy.mjs",
+            "gnjoy-test.mjs",
+            "verify.mjs",
+            "mcp.mjs",
+            "mcp-test.mjs",
+            "package.json",
+            "package-lock.json",
+            "START.md",
+        ]:
             z.write(ROOT / "sites" / name, name)
         z.write(ROOT / "plugin/skills/equipment/SKILL.md", "usage.md")
         z.writestr("handlers.py", source)
         z.writestr("tools.json", json.dumps(tools, ensure_ascii=False))
-        z.writestr("native.sha256", "".join(f"{v}  {k}\n" for k,v in hashes.items()))
-        z.writestr("integrity.py", (ROOT / "integrity.py").read_text().replace(integrity.TREE_SHA256, digest))
+        z.writestr("native.sha256", "".join(f"{v}  {k}\n" for k, v in hashes.items()))
+        z.writestr(
+            "integrity.py",
+            (ROOT / "integrity.py").read_text().replace(integrity.TREE_SHA256, digest),
+        )
+    patch = target.with_name("RO-Sites-P0.zip")
+    with ZipFile(patch, "w", compression=ZIP_DEFLATED) as z:
+        for name in ["P0.md", "verify.mjs", "gnjoy.mjs", "gnjoy-test.mjs"]:
+            z.write(ROOT / "sites" / name, name)
+        for name in ["physical", "magic", "replacement", "verification"]:
+            path = f"fixtures/{name}.json"
+            z.write(ROOT / path, path)
     print(target, digest)
+    print(patch)
 
 
 if __name__ == "__main__":

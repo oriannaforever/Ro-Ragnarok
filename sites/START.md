@@ -1,4 +1,6 @@
 # RO 裝備計算器 · 私人 Sites 建置包
+目前的 Sites 第 2 版在獨立環境執行 JavaScript，不支援 Python 子進程。現有站點請用 RO-Sites-P0.zip 補驗。以下僅適用於能執行 Python 子進程的私人開發機。
+
 此包為部署原始碼，不能從「插件／加入 ZIP」安裝。只供擁有者在具備授權的私人環境使用。不要將檔案、資料或後端放入前端資源。
 1. 確認 Sites 支援僅擁有者的 MCP、伺服器端 Node.js 22+、Python 3.12 Linux 子進程、私有建置檔案與唯讀資料。不能滿足則停下，回報實際限制。禁止付費、對外分享、接受新條款或自行公開。
 2. 先看 THIRD_PARTY_NOTICES.md。只在獲准的私有建置階段執行 python3 -B -S prepare.py，從上游固定提交取得必要檔案並校驗。保留私有 upstream/ 供執行時讀取，禁止請求時下載。在私有建置目錄執行 npm ci --ignore-scripts --no-fund，再執行 node smoke.mjs 及 npm test，任何檢查失敗都不可報成功。

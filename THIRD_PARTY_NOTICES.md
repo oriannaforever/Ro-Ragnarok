@@ -10,4 +10,4 @@
 
 GitHub 可讀性無法證明第三方資料有再散布權。基準輸出留在授權機器，Git 僅收測試參數、校驗值及摘要。公開任何摘要前也應審核。未向第三方寄送資料或尋求授權。
 
-Sites 私有配接器使用 @modelcontextprotocol/sdk 1.32.2（MIT）與 Ajv 8.20.0（MIT）。Node 的直接及間接版本和完整性值見 sites/package-lock.json。建置包不含 node_modules，再散布前核對其相依套件與授權文字。
+Sites 私有配接器使用 @modelcontextprotocol/sdk 1.32.2（MIT）、Ajv 8.20.0（MIT）、parse5 8.1.1（MIT）及其相依套件 entities 9.0.0（BSD-2-Clause）。Node 的直接及間接版本和完整性值見 sites/package-lock.json。建置包不含 node_modules，再散布前核對其相依套件與授權文字。

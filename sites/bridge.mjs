@@ -1,4 +1,5 @@
 // Server only. Call after platform authentication and owner authorization.
+import {checkTwItem} from './gnjoy.mjs';
 import {spawn} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -6,7 +7,7 @@ const cwd=fileURLToPath(new URL('.',import.meta.url));
 export const tools=JSON.parse(readFileSync(new URL('./tools.json',import.meta.url),'utf8'));
 let active=0;
 const calls=[];
-export async function invoke(name,args) {
+export async function invoke(name,args,{enableGnjoy=false}={}) {
   if (!tools.some(t=>t.name===name)) throw Error('Unknown tool');
   const body=JSON.stringify({name,arguments:args});
   if (Buffer.byteLength(body)>131072) throw Error('Input too large');
@@ -16,8 +17,8 @@ export async function invoke(name,args) {
   active++;
   calls.push(now);
   try {
-    return await new Promise((resolve,reject)=>{
-      const p=spawn('python3',['-B','-S','invoke.py'],{cwd,env:{PATH:process.env.PATH},stdio:['pipe','pipe','ignore'],timeout:28000,killSignal:'SIGKILL'});
+    const local=await new Promise((resolve,reject)=>{
+      const p=spawn('python3',['-B','-S','invoke.py'],{cwd,env:{PATH:process.env.PATH},stdio:['pipe','pipe','ignore'],timeout:enableGnjoy && name==='get_item' ? 24500 : 28000,killSignal:'SIGKILL'});
       let bytes=0;
       const chunks=[];
       p.on('error',()=>reject(Error('Python unavailable')));
@@ -34,5 +35,9 @@ export async function invoke(name,args) {
       });
       p.stdin.end(body);
     });
+    if (name==='get_item' && enableGnjoy===true && !args.include_kro) {
+      local.tw_check=await checkTwItem(args.item_id,local.result);
+    }
+    return local;
   } finally { active--; }
 }

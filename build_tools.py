@@ -1,6 +1,10 @@
 """Explicit native-input builder, no personal or combat defaults."""
 
 import copy
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
 
 import engine
 import validation
@@ -35,6 +39,45 @@ def integer(value, field, minimum=0):
     if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
         raise ValueError(f"{field} requires integer >= {minimum}")
     return value
+
+
+def device_check():
+    """Recompute the two synthetic TW inputs on explicit request. No device or account data."""
+    root = Path(__file__).parent / "fixtures"
+    reference = json.loads((root / "verification.json").read_text(encoding="utf-8"))
+    item = engine.item(600030)
+    if not item or not item.get("name"):
+        raise ValueError("Self-test item unavailable")
+    receipt = {
+        "run_id": str(uuid4()),
+        "tested_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "item_id": item["item_id"],
+        "item_name": item["name"],
+        "warnings": [],
+    }
+    valid = item["item_id"] == 600030 and item["name"] == "黯淡冰晶雙手巨劍 [1]"
+    for case in ("physical", "magic"):
+        spec = json.loads((root / f"{case}.json").read_text(encoding="utf-8"))
+        request = create_build(**spec)
+        result = engine.calculate(request["build"], request["overrides"])
+        if not result["damage_available"]:
+            raise ValueError("Self-test damage unavailable")
+        source = {
+            "commit": result["upstream_commit"],
+            "version": result["core_version"],
+            "data_version": result["source"]["data_version"],
+            "data_tree": result["source"]["data_tree"],
+        }
+        damage = result["damage"]
+        receipt["source"] = source
+        receipt["warnings"].extend(request["warnings"] + result["warnings"])
+        actual = [damage["total_damage_min"], damage["total_damage"], damage["skill"]["hits"]]
+        receipt[case] = dict(zip(("min", "max", "hits"), actual, strict=True))
+        fields = ("damage.total_damage_min", "damage.total_damage", "damage.skill.hits")
+        expected = [reference[case]["fields"][field] for field in fields]
+        valid &= source == reference["source"] and actual == expected
+    receipt["verified"] = valid and not receipt["warnings"]
+    return receipt
 
 
 def create_build(
