@@ -1,9 +1,11 @@
 """Create local artifacts and link their hashes to a clean commit and tested local image."""
 
 import hashlib
+import io
 import json
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -41,8 +43,16 @@ def main(report):
             raise RuntimeError("Missing live parity")
     container = output("docker", "compose", "ps", "-q", "calculator")
     image = output("docker", "inspect", "--format={{.Image}}", container)
-    script = 'import hashlib,json,pathlib;print(json.dumps({p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path("/app").iterdir() if p.is_file()}))'
-    files = json.loads(output("docker", "exec", container, "python", "-c", script))
+    # Read the image's application directory via Docker, without changing the runtime UID.
+    raw = subprocess.check_output(["docker", "cp", container + ":/app/.", "-"])
+    with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
+        files = {
+            Path(m.name).name: hashlib.sha256(archive.extractfile(m).read()).hexdigest()
+            for m in archive
+            if m.isfile()
+        }
+    if not {"requirements.lock", "requirements.txt", "server.py", "engine.py"} <= files.keys():
+        raise RuntimeError("Missing application files")
     if not files or any(digest(Path(f)) != h for f, h in files.items()):
         raise RuntimeError("Container differs from the checked-out files")
     meta = {
