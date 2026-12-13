@@ -1,0 +1,75 @@
+"""Generate standalone, SDK-free tool implementations for a private Sites build."""
+
+import ast
+import hashlib
+import json
+from pathlib import Path
+import sys
+from zipfile import ZipFile, ZIP_DEFLATED
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import integrity
+
+
+def build():
+    integrity.verify()
+    files = [
+        "ItemSearchApp.py",
+        "ro_core.py",
+        "equipment_slot_rules.py",
+        "skill_client_data.py",
+        "rune_data.py",
+        "LICENSE",
+    ]
+    files += [
+        p.relative_to(integrity.UPSTREAM).as_posix()
+        for p in (integrity.UPSTREAM / "data").rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts and p.name not in {"default.txt", "default.json"}
+    ]
+    hashes = {s: hashlib.sha256((integrity.UPSTREAM / s).read_bytes()).hexdigest() for s in sorted(files)}
+    digest = hashlib.sha256(
+        b"".join(k.encode() + b"\0" + bytes.fromhex(h) for k, h in hashes.items())
+    ).hexdigest()
+    tools = [
+        t for t in json.loads((ROOT / "docs/tools.json").read_text()) if not t["name"].startswith("landgris_")
+    ]
+    names = {t["name"] for t in tools}
+    # Copy only the original static functions, without the HTTP registration decorators.
+    functions = []
+    for func in ast.parse((ROOT / "server.py").read_text()).body:
+        if isinstance(func, ast.FunctionDef) and func.name in names | {"lookup"}:
+            func.decorator_list = []
+            functions.append(ast.unparse(func))
+    if len(functions) != len(names) + 1 or len(names) != 17:
+        raise RuntimeError("Review tool inventory")
+    source = "from typing import Any\nimport engine, build_tools, analysis_tools as analysis\nfrom parity import compare_snapshots\n"
+    source += "\n\n".join(functions) + "\nTOOLS={f.__name__:f for f in (" + ",".join(sorted(names)) + ")}\n"
+    target = ROOT / "dist/RO-Sites-Private.zip"
+    target.parent.mkdir(exist_ok=True)
+    with ZipFile(target, "w", compression=ZIP_DEFLATED) as z:
+        for name in [
+            "analysis_tools.py",
+            "validation.py",
+            "engine.py",
+            "build_tools.py",
+            "parity.py",
+            "LICENSE",
+            "THIRD_PARTY_NOTICES.md",
+            "fixtures/physical.json",
+            "fixtures/magic.json",
+            "fixtures/replacement.json",
+        ]:
+            z.write(ROOT / name, name)
+        for name in ["prepare.py", "invoke.py", "bridge.mjs", "smoke.mjs", "START.md"]:
+            z.write(ROOT / "sites" / name, name)
+        z.write(ROOT / "plugin/skills/equipment/SKILL.md", "usage.md")
+        z.writestr("handlers.py", source)
+        z.writestr("tools.json", json.dumps(tools, ensure_ascii=False))
+        z.writestr("native.sha256", "".join(f"{v}  {k}\n" for k,v in hashes.items()))
+        z.writestr("integrity.py", (ROOT / "integrity.py").read_text().replace(integrity.TREE_SHA256, digest))
+    print(target, digest)
+
+
+if __name__ == "__main__":
+    build()
