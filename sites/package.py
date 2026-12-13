@@ -61,7 +61,7 @@ def build():
             "fixtures/replacement.json",
         ]:
             z.write(ROOT / name, name)
-        for name in ["prepare.py", "invoke.py", "bridge.mjs", "smoke.mjs", "START.md"]:
+        for name in ["prepare.py", "invoke.py", "bridge.mjs", "smoke.mjs", "mcp.mjs", "mcp-test.mjs", "package.json", "package-lock.json", "START.md"]:
             z.write(ROOT / "sites" / name, name)
         z.write(ROOT / "plugin/skills/equipment/SKILL.md", "usage.md")
         z.writestr("handlers.py", source)
