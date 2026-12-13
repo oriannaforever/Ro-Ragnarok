@@ -1,0 +1,64 @@
+test_ambiguous_id (test_adapter.AdapterTests.test_ambiguous_id) ... ok
+test_cards_and_empty_slot (test_adapter.AdapterTests.test_cards_and_empty_slot) ... ok
+test_compare (test_adapter.AdapterTests.test_compare) ... ok
+test_compare_different_skill (test_adapter.AdapterTests.test_compare_different_skill) ... ok
+test_compare_error_is_not_damage (test_adapter.AdapterTests.test_compare_error_is_not_damage) ... ok
+test_empty_card_validation (test_adapter.AdapterTests.test_empty_card_validation) ... ok
+test_load_slots (test_adapter.AdapterTests.test_load_slots) ... ok
+test_missing_damage_not_zero (test_adapter.AdapterTests.test_missing_damage_not_zero) ... ok
+test_missing_slots (test_adapter.AdapterTests.test_missing_slots) ... ok
+test_refine_validation (test_adapter.AdapterTests.test_refine_validation) ... ok
+test_snapshot (test_adapter.AdapterTests.test_snapshot) ... ok
+test_snapshot_bad_tolerance (test_adapter.AdapterTests.test_snapshot_bad_tolerance) ... ok
+test_trace (test_adapter.AdapterTests.test_trace) ... ok
+test_unknown_id (test_adapter.AdapterTests.test_unknown_id) ... ok
+test_unknown_slot (test_adapter.AdapterTests.test_unknown_slot) ... ok
+test_whole_slot_replacement (test_adapter.AdapterTests.test_whole_slot_replacement) ... ok
+test_budget_rejects_before_compute (test_analysis.AnalysisTests.test_budget_rejects_before_compute) ... ok
+test_candidate_page (test_analysis.AnalysisTests.test_candidate_page) ... ok
+test_cartesian_ranking (test_analysis.AnalysisTests.test_cartesian_ranking) ... ok
+test_invalid_damage (test_analysis.AnalysisTests.test_invalid_damage) ... ok
+test_invalid_objective (test_analysis.AnalysisTests.test_invalid_objective) ... ok
+test_target_mismatch (test_analysis.AnalysisTests.test_target_mismatch) ... ok
+test_trace (test_analysis.AnalysisTests.test_trace) ... ok
+test_warnings_and_errors (test_analysis.AnalysisTests.test_warnings_and_errors) ... ok
+test_native_http_contract (test_analysis.WorkerTests.test_native_http_contract) ... ok
+test_reject_invalid_url_and_operation (test_analysis.WorkerTests.test_reject_invalid_url_and_operation) ... ok
+test_unconfigured (test_analysis.WorkerTests.test_unconfigured) ... ok
+test_build (test_build_tools.BuildTests.test_build) ... ok
+test_explicit_stats (test_build_tools.BuildTests.test_explicit_stats) ... ok
+test_no_invented_target (test_build_tools.BuildTests.test_no_invented_target) ... ok
+test_target (test_build_tools.BuildTests.test_target) ... ok
+test_boolean_not_relative_damage (test_hardening.HardeningTests.test_boolean_not_relative_damage) ... ok
+test_empty_string_is_empty_slot (test_hardening.HardeningTests.test_empty_string_is_empty_slot) ... ok
+test_invalid_native_ranges_are_unavailable (test_hardening.HardeningTests.test_invalid_native_ranges_are_unavailable) ... ok
+test_nonfinite_is_not_parity (test_hardening.HardeningTests.test_nonfinite_is_not_parity) ... ok
+test_null_is_not_parity (test_hardening.HardeningTests.test_null_is_not_parity) ... ok
+test_wrong_revision_refused_before_import (test_hardening.HardeningTests.test_wrong_revision_refused_before_import) ... ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 0.552s
+
+OK
+
+Deployment preflight (expected to fail without dependencies):
+{
+  "passed": false,
+  "checks": {
+    "native_runtime": {
+      "ok": false,
+      "error": "Upstream not installed. Run setup_upstream.py first."
+    },
+    "mcp_sdk": {
+      "ok": false
+    },
+    "independent_reference": {
+      "ok": false,
+      "error": "No independently captured reference fixture supplied"
+    },
+    "live_mcp": {
+      "ok": false,
+      "error": "No live MCP endpoint supplied"
+    }
+  }
+}

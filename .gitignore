@@ -1,0 +1,16 @@
+upstream/
+.landgris/
+.venv*/
+__pycache__/
+*.py[cod]
+*.log
+*.pem
+.env*
+!.env.example
+.private/
+dist/
+*.zip
+*.bundle
+.coverage
+.pytest_cache/
+.ruff_cache/
