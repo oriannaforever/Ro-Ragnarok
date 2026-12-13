@@ -1,19 +1,22 @@
-"""Fetch exact source revision; never silently modify a user's dirty clone."""
-from pathlib import Path
+"""Fetch once; never reset or update a checkout in place."""
+
 import subprocess
-from engine import UPSTREAM, UPSTREAM_SHA
 
-def git(*args):
-    return subprocess.check_output(['git',*map(str,args)],text=True).strip()
+from integrity import UPSTREAM, UPSTREAM_SHA, git, verify
 
-if not UPSTREAM.exists():
-    subprocess.run(['git','clone','--filter=blob:none','--no-checkout','https://github.com/z2911902/ROItemSearchApp.git',str(UPSTREAM)],check=True)
-    subprocess.run(['git','-C',str(UPSTREAM),'checkout','--detach',UPSTREAM_SHA],check=True)
-else:
-    if git('-C',UPSTREAM,'status','--porcelain'):
-        raise SystemExit('Existing upstream directory is dirty; refusing checkout.')
-    if git('-C',UPSTREAM,'rev-parse','HEAD')!=UPSTREAM_SHA:
-        raise SystemExit(f'Existing upstream revision differs; use a fresh directory or explicitly checkout {UPSTREAM_SHA}.')
-if git('-C',UPSTREAM,'rev-parse','HEAD')!=UPSTREAM_SHA:
-    raise SystemExit('Upstream commit mismatch')
-print('Pinned upstream source and license:',UPSTREAM,UPSTREAM_SHA)
+if __name__ == "__main__":
+    if not UPSTREAM.exists():
+        subprocess.run(
+            [
+                "git",
+                "clone",
+                "--no-checkout",
+                "https://github.com/z2911902/ROItemSearchApp.git",
+                str(UPSTREAM),
+            ],
+            check=True,
+        )
+        git("checkout", "--detach", UPSTREAM_SHA)
+    if git("status", "--porcelain") or git("rev-parse", "HEAD") != UPSTREAM_SHA:
+        raise SystemExit("Existing checkout differs. Preserve it and choose a fresh RO_UPSTREAM.")
+    print("Verified upstream", verify(), "at", UPSTREAM)

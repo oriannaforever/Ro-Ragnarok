@@ -1,0 +1,26 @@
+services:
+  calculator:
+    image: ${RO_IMAGE:-ro-mcp:0.6.0-alpha.1}
+    pull_policy: never
+    ports:
+      - "127.0.0.1:${RO_PORT:-8766}:8765"
+    volumes:
+      - ./.private/snapshot:/native:ro
+      - ./.private/secrets:/run/secrets:ro
+    env_file:
+      - path: .env
+        required: false
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 64
+    restart: "on-failure:3"
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"

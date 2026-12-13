@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ro-equipment": {
+      "type": "http",
+      "url": "https://calculator.example.invalid/mcp"
+    }
+  }
+}

@@ -1,0 +1,967 @@
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Get native data version, commit, legal slot keys and stat field names. include_kro loads the upstream mixed data mode, not a verified exclusive Korean server.",
+    "inputSchema": {
+      "properties": {
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        }
+      },
+      "title": "engine_infoArguments",
+      "type": "object"
+    },
+    "name": "engine_info",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "engine_infoDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Search upstream equipment; use native field_type (e.g. 裝備 or 卡片) and pagination. Search results are previews.",
+    "inputSchema": {
+      "properties": {
+        "equipped_item_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Equipped Item Id"
+        },
+        "field_type": {
+          "default": "裝備",
+          "title": "Field Type",
+          "type": "string"
+        },
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 20,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "part": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Part"
+        },
+        "query": {
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "search_itemsArguments",
+      "type": "object"
+    },
+    "name": "search_items",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "search_itemsDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Fetch full original item description and effect script, not just the 320-character search preview.",
+    "inputSchema": {
+      "properties": {
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "item_id": {
+          "title": "Item Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "item_id"
+      ],
+      "title": "get_itemArguments",
+      "type": "object"
+    },
+    "name": "get_item",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "get_itemDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Get upstream enchant table, slots, conditions and entries. Missing table is explicit. Use slot_id and query for smaller pages.",
+    "inputSchema": {
+      "properties": {
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "item_id": {
+          "title": "Item Id",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 20,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "query": {
+          "default": "",
+          "title": "Query",
+          "type": "string"
+        },
+        "slot_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Slot Id"
+        }
+      },
+      "required": [
+        "item_id"
+      ],
+      "title": "get_enchantsArguments",
+      "type": "object"
+    },
+    "name": "get_enchants",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "get_enchantsDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Search attack skills by job and keyword. Set buffs=true for all-job BUFF IDs, names and exclusions.",
+    "inputSchema": {
+      "properties": {
+        "buffs": {
+          "default": false,
+          "title": "Buffs",
+          "type": "boolean"
+        },
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "job_id": {
+          "default": 0,
+          "title": "Job Id",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 30,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "query": {
+          "default": "",
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "title": "search_skillsArguments",
+      "type": "object"
+    },
+    "name": "search_skills",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "search_skillsDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Return the complete native skill formula data row.",
+    "inputSchema": {
+      "properties": {
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "skill_id": {
+          "title": "Skill Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "skill_id"
+      ],
+      "title": "get_skillArguments",
+      "type": "object"
+    },
+    "name": "get_skill",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "get_skillDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Find native job IDs and metadata.",
+    "inputSchema": {
+      "properties": {
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "query": {
+          "default": "",
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "title": "search_jobsArguments",
+      "type": "object"
+    },
+    "name": "search_jobs",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "search_jobsDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Find monsters in the upstream preset list. Does not imply detailed stats exist.",
+    "inputSchema": {
+      "properties": {
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 30,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "query": {
+          "default": "",
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "title": "search_monstersArguments",
+      "type": "object"
+    },
+    "name": "search_monsters",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "search_monstersDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read and normalize locally cached upstream monster stats; missing cache is explicit. Does not fetch or invent stats.",
+    "inputSchema": {
+      "properties": {
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "monster_id": {
+          "title": "Monster Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "monster_id"
+      ],
+      "title": "get_monsterArguments",
+      "type": "object"
+    },
+    "name": "get_monster",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "get_monsterDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Convert ID/name based whole-slot specs into native CharacterBuild. Example equipment={頭上:{item:null}}. Replaced slots clear old cards/notes/refine/grade unless explicitly supplied. Other fields are preserved. Use native stat, job, target and skill fields from engine_info or exported build.",
+    "inputSchema": {
+      "properties": {
+        "equipment": {
+          "additionalProperties": true,
+          "title": "Equipment",
+          "type": "object"
+        },
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "native": {
+          "additionalProperties": true,
+          "title": "Native",
+          "type": "object"
+        }
+      },
+      "required": [
+        "native",
+        "equipment"
+      ],
+      "title": "prepare_buildArguments",
+      "type": "object"
+    },
+    "name": "prepare_build",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "prepare_buildDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Run unmodified upstream core. Provide complete CharacterBuild with target stats and skill. Return native damage min/max, timing, breakdown, effects and warnings. A missing damage result is NOT zero damage.",
+    "inputSchema": {
+      "properties": {
+        "build": {
+          "additionalProperties": true,
+          "title": "Build",
+          "type": "object"
+        },
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "overrides": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Overrides"
+        }
+      },
+      "required": [
+        "build"
+      ],
+      "title": "calculate_buildArguments",
+      "type": "object"
+    },
+    "name": "calculate_build",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "calculate_buildDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Independently calculate 1–24 candidate builds against baseline. Each variant has label and optional native patch and/or whole-slot equipment replacements. Prefer equipment for replacing items. Relative values only for comparable skill/target, never infer missing damage. Set detailed to retrieve full traces.",
+    "inputSchema": {
+      "properties": {
+        "base": {
+          "additionalProperties": true,
+          "title": "Base",
+          "type": "object"
+        },
+        "detailed": {
+          "default": false,
+          "title": "Detailed",
+          "type": "boolean"
+        },
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "overrides": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Overrides"
+        },
+        "variants": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Variants",
+          "type": "array"
+        }
+      },
+      "required": [
+        "base",
+        "variants"
+      ],
+      "title": "compare_buildsArguments",
+      "type": "object"
+    },
+    "name": "compare_builds",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "compare_buildsDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Compare provided independently calculated snapshots using explicit equivalent dotted field paths. Does not call Landgris or verify provenance; caller must verify both represent identical inputs.",
+    "inputSchema": {
+      "properties": {
+        "fields": {
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "title": "Fields",
+          "type": "array"
+        },
+        "primary": {
+          "additionalProperties": true,
+          "title": "Primary",
+          "type": "object"
+        },
+        "reference": {
+          "additionalProperties": true,
+          "title": "Reference",
+          "type": "object"
+        },
+        "tolerance": {
+          "default": 0.0,
+          "title": "Tolerance",
+          "type": "number"
+        }
+      },
+      "required": [
+        "primary",
+        "reference",
+        "fields"
+      ],
+      "title": "compare_engine_snapshotsArguments",
+      "type": "object"
+    },
+    "name": "compare_engine_snapshots",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "compare_engine_snapshotsDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Return one page of candidate slot specs from native search. Caller supplies refine/grade/cards and checks eligibility. Not an exhaustive list unless all pages are collected.",
+    "inputSchema": {
+      "properties": {
+        "cards": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cards"
+        },
+        "grade": {
+          "default": "N",
+          "title": "Grade",
+          "type": "string"
+        },
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 30,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "query": {
+          "default": "",
+          "title": "Query",
+          "type": "string"
+        },
+        "refine": {
+          "default": 0,
+          "title": "Refine",
+          "type": "integer"
+        },
+        "slot": {
+          "title": "Slot",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slot"
+      ],
+      "title": "generate_equipment_candidatesArguments",
+      "type": "object"
+    },
+    "name": "generate_equipment_candidates",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "generate_equipment_candidatesDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Evaluate Cartesian product of explicit whole-slot candidates (up to 256), with native set effects. Reports failures/warnings separately. Maximum/minimum/midrange, not DPS. No global-best guarantee.",
+    "inputSchema": {
+      "properties": {
+        "base": {
+          "additionalProperties": true,
+          "title": "Base",
+          "type": "object"
+        },
+        "groups": {
+          "additionalProperties": {
+            "items": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "title": "Groups",
+          "type": "object"
+        },
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "max_evaluations": {
+          "default": 256,
+          "title": "Max Evaluations",
+          "type": "integer"
+        },
+        "objective": {
+          "default": "maximum",
+          "title": "Objective",
+          "type": "string"
+        },
+        "overrides": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Overrides"
+        },
+        "top": {
+          "default": 10,
+          "title": "Top",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "base",
+        "groups"
+      ],
+      "title": "optimize_equipmentArguments",
+      "type": "object"
+    },
+    "name": "optimize_equipment",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "optimize_equipmentDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Recompute two native builds and compare original damage breakdown rows and changed effect sources. Does not mislabel rounded native display rows as independent multipliers.",
+    "inputSchema": {
+      "properties": {
+        "baseline": {
+          "additionalProperties": true,
+          "title": "Baseline",
+          "type": "object"
+        },
+        "candidate": {
+          "additionalProperties": true,
+          "title": "Candidate",
+          "type": "object"
+        },
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "overrides": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Overrides"
+        }
+      },
+      "required": [
+        "baseline",
+        "candidate"
+      ],
+      "title": "explain_build_differenceArguments",
+      "type": "object"
+    },
+    "name": "explain_build_difference",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "explain_build_differenceDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Describe optional secondary Worker availability. Configured is not proof of live availability or matching version.",
+    "inputSchema": {
+      "properties": {},
+      "title": "landgris_statusArguments",
+      "type": "object"
+    },
+    "name": "landgris_status",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "landgris_statusDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Send native Landgris ATK/MATK/ASPD input to operator-configured authorized Worker. No automatic conversion; no claim of complete frontend result or verified Worker revision. Payload is transmitted to configured external service.",
+    "inputSchema": {
+      "properties": {
+        "operation": {
+          "title": "Operation",
+          "type": "string"
+        },
+        "payload": {
+          "additionalProperties": true,
+          "title": "Payload",
+          "type": "object"
+        }
+      },
+      "required": [
+        "operation",
+        "payload"
+      ],
+      "title": "landgris_native_computeArguments",
+      "type": "object"
+    },
+    "name": "landgris_native_compute",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "landgris_native_computeDictOutput",
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets.",
+    "inputSchema": {
+      "properties": {
+        "base_level": {
+          "title": "Base Level",
+          "type": "integer"
+        },
+        "buff_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Buff Ids"
+        },
+        "combat_overrides": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Combat Overrides"
+        },
+        "equipment": {
+          "additionalProperties": true,
+          "title": "Equipment",
+          "type": "object"
+        },
+        "include_kro": {
+          "default": false,
+          "title": "Include Kro",
+          "type": "boolean"
+        },
+        "job": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Job"
+        },
+        "job_level": {
+          "title": "Job Level",
+          "type": "integer"
+        },
+        "monster_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Monster Id"
+        },
+        "native_fields": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Native Fields"
+        },
+        "skill_id": {
+          "title": "Skill Id",
+          "type": "integer"
+        },
+        "skill_level": {
+          "title": "Skill Level",
+          "type": "integer"
+        },
+        "stats": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Stats",
+          "type": "object"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        }
+      },
+      "required": [
+        "job",
+        "base_level",
+        "job_level",
+        "stats",
+        "equipment",
+        "skill_id",
+        "skill_level"
+      ],
+      "title": "create_character_buildArguments",
+      "type": "object"
+    },
+    "name": "create_character_build",
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "create_character_buildDictOutput",
+      "type": "object"
+    }
+  }
+]

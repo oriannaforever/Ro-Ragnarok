@@ -1,0 +1,10 @@
+{
+  "job": 4252, "base_level": 250, "job_level": 50,
+  "stats": {"STR":110,"AGI":80,"VIT":80,"INT":60,"DEX":100,"LUK":60,"POW":80,"STA":5,"WIS":5,"SPL":0,"CON":10,"CRT":10},
+  "skill_id": 5208, "skill_level": 5, "monster_id": 1002, "buff_ids": [10010],
+  "equipment": {
+    "右手(武器)": {"item":600030,"refine":12,"grade":"A","cards":[4004,311449,311273,311192]},
+    "鎧甲": {"item":450177,"refine":9}, "鞋子":{"item":470087,"refine":9},
+    "影子手套":{"item":24001,"refine":7}, "服飾頭上":{"item":5909}
+  }
+}
