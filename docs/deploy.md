@@ -30,3 +30,7 @@ Streamable HTTP POST → gateway 驗證憑證、來源、大小及配額 → Fas
 管理員確認費用及權利後才可開啟 RO_CI_APPROVED。PR 和 main 執行無資料檢查。另設 RO_NATIVE_APPROVED 並手動觸發 main，才可由具 Docker 權限的一次性私有 ro-private-ephemeral runner 驗收原版。不得在該 runner 上跑不可信 PR。工作流程不推送鏡像、Release 或生產服務。
 
 維護者保留上版映像、唯讀資料快照、驗收摘要與配置。候選上游使用新資料夾，比對授權、資料格式、公式、欄位與版本，審核 integrity.py 固定值。重跑獨立採集，比對舊版差異，審核後才更新 fixtures/native.sha256。測試通過後用不可變版本標籤在暫存環境驗收，取得批准再切換。勿直接覆蓋舊快照。回滾時在原版部署目錄使用對應快照與授權檔，執行 `RO_IMAGE="$PREVIOUS_IMAGE" docker compose up -d --force-recreate --wait`，再跑 scripts/verify.sh。任何不一致即停止接流量。
+
+## 完整機體測試
+
+每個實例預設兩個執行名額與四個等待名額，最長排隊兩秒，出隊重查權限。HTTP 429 以 BUSY 或 RATE_LIMIT 區分，並附 Retry-After。只有私有複驗程式會對開始運算前的 429 按指定秒數重試一次。逾時、參數錯誤及已啟動的計算不自動重送。完整樣本須放在私有測試主機的 .private/character-regression.json，限制本人讀取，永不放入映像。詳見 [character.md](character.md)。

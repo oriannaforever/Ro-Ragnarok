@@ -1,9 +1,35 @@
 """Untrusted build boundary. Only modelled values may reach the native runtime."""
 
+import re
 from functools import lru_cache
 
-STATS = ("STR", "AGI", "VIT", "INT", "DEX", "LUK", "POW", "STA", "WIS", "SPL", "CON", "CRT")
-TARGET = ("size", "element", "element_lv", "race", "class", "def", "defc", "res", "mdef", "mdefc", "mres")
+STATS = (
+    "STR",
+    "AGI",
+    "VIT",
+    "INT",
+    "DEX",
+    "LUK",
+    "POW",
+    "STA",
+    "WIS",
+    "SPL",
+    "CON",
+    "CRT",
+)
+TARGET = (
+    "size",
+    "element",
+    "element_lv",
+    "race",
+    "class",
+    "def",
+    "defc",
+    "res",
+    "mdef",
+    "mdefc",
+    "mres",
+)
 OPTIONAL_TARGET = {"monster_luk", "damage_multiplier_percent", "damage_reduction"}
 EXTRA = {"MHP", "MSP", "石碑開啟格數", "石碑精煉"}
 REQUIRED = {*STATS, *TARGET, "JOB", "BaseLv", "JobLv"}
@@ -21,7 +47,12 @@ SPECIAL = {
     "oleum_attack",
     "lex_aeterna",
 }
-TOGGLES = {"attack_element_auto", "include_job_bonus", "use_logout_hpsp", "hpsp_input_widget"}
+TOGGLES = {
+    "attack_element_auto",
+    "include_job_bonus",
+    "use_logout_hpsp",
+    "hpsp_input_widget",
+}
 NUMBERS = {
     "monster_luk",
     "damage_multiplier_percent",
@@ -135,10 +166,46 @@ def validate_equipment(values, core, rt, slots, mode):
     names = item_index(mode)
     items = rt.data.parsed_items
 
-    def resolve(name):
-        if not isinstance(name, str) or len(names.get(name, [])) != 1:
-            raise ValueError("Unknown or ambiguous equipment/card name. Use prepare_build with IDs.")
-        key = names[name][0]
+    ids = values.get("item_ids", {})
+    only(
+        ids,
+        {part + s for part in slots for s in ("_equip", "_card1", "_card2", "_card3", "_card4")},
+        "item_ids",
+    )
+    chosen = {}
+    for field, item_id in ids.items():
+        number(field, item_id, 1)
+        name = values.get(field)
+        if not name or items.get(item_id, {}).get("name") != name:
+            raise ValueError(f"{field}: ID does not match the selected native name")
+        if chosen.setdefault(name, item_id) != item_id:
+            raise ValueError(
+                f"Cannot represent multiple IDs for {name} in one native calculation: {names[name]}"
+            )
+    unresolved = values.get("unresolved_enchants", {})
+    only(unresolved, set(slots), "unresolved_enchants")
+    for part, labels in unresolved.items():
+        if (
+            not values.get(part + "_equip")
+            or not isinstance(labels, list)
+            or not 1 <= len(labels) <= 4
+            or any(
+                not isinstance(label, str) or not 1 <= len(label) <= 100 or not label.isprintable()
+                for label in labels
+            )
+        ):
+            raise ValueError(f"{part}: invalid unresolved_enchants")
+        notes.append(f"{part}: unresolved enchant omitted from calculation")
+
+    def resolve(name, field):
+        if not isinstance(name, str):
+            raise ValueError("Invalid item name")
+        candidates = names.get(name, [])
+        if field not in ids and len(candidates) != 1:
+            raise ValueError(
+                f"Unknown or ambiguous equipment/card name. Candidate IDs {candidates[:12]}. Use prepare_build with IDs."
+            )
+        key = ids.get(field) or candidates[0]
         if key not in rt.data.equipment_data and not items[key].get("is_rune_monument"):
             notes.append(f"{key}: effect data unavailable")
         return key
@@ -159,8 +226,10 @@ def validate_equipment(values, core, rt, slots, mode):
             if refine or str(grade).upper() not in ("N", "0") or any(c != "" for c in cards):
                 raise ValueError("Effects attached to empty slot")
             continue
-        key = resolve(name)
+        key = resolve(name, slot + "_equip")
         item = items[key]
+        if refine and any("不可精煉" in line or "無法精煉" in line for line in item.get("description", [])):
+            raise ValueError(f"{slot}: item cannot be refined")
         error = core.iteminfo_slot_error(item, slot, strict=True)
         if error:
             raise ValueError(f"{slot}: {error}")
@@ -170,12 +239,22 @@ def validate_equipment(values, core, rt, slots, mode):
         for pos, card in enumerate(cards, 1):
             if card == "":
                 continue
-            attachment = items[resolve(card)]
+            attachment_id = resolve(card, f"{slot}_card{pos}")
+            attachment = items[attachment_id]
             error = core.iteminfo_slot_error(attachment, slot, f"卡片{pos}", equipped_item=item)
             if error:
                 raise ValueError(f"{slot}: {error}")
             kind, _ = core.iteminfo_restriction(attachment)
-            if kind == "card":
+            if slot in core._SLOT_RULES["costume_cards"]["slots"]:
+                block = rt.data.equipment_data.get(attachment_id, "")
+                if (
+                    not re.match(r'^\{\s*Type\s*=\s*"card"', block)
+                    or core.iteminfo_name_slot_error(card, slot, f"卡片{pos}") != ""
+                ):
+                    raise ValueError(f"{slot}: {attachment_id} is not a scripted costume stone")
+                if cards.count(card) > 1:
+                    raise ValueError(f"{slot}: duplicate costume stone")
+            elif kind == "card":
                 if pos > int(item.get("slot") or 0):
                     raise ValueError(f"{slot}: card exceeds socket count")
             else:
@@ -188,11 +267,23 @@ def validate_equipment(values, core, rt, slots, mode):
 
 
 def validate_build(values, overrides, core, rt, slots, mode, *, complete=True):
-    allowed = REQUIRED | EXTRA | OPTIONAL_TARGET | {META, COMBAT, "buff", "skill_name"}
+    import character_state as state
+
+    allowed = REQUIRED | EXTRA | OPTIONAL_TARGET | state.FIELDS | {META, COMBAT, "buff", "skill_name"}
     for slot in slots:
         allowed.update(
             slot + suffix
-            for suffix in ("", "_refine", "_階級", "_note", "_equip", "_card1", "_card2", "_card3", "_card4")
+            for suffix in (
+                "",
+                "_refine",
+                "_階級",
+                "_note",
+                "_equip",
+                "_card1",
+                "_card2",
+                "_card3",
+                "_card4",
+            )
         )
     only(values, allowed, "build")
     only(values.get(META, {}), {"schema", "version"}, "build metadata")
@@ -212,6 +303,7 @@ def validate_build(values, overrides, core, rt, slots, mode, *, complete=True):
             raise ValueError("Unknown job")
     validate_buffs(values.get("buff", ""), core, rt)
     notes = validate_equipment(values, core, rt, slots, mode)
+    notes.extend(state.validate(core, rt, values, mode))
     if not complete:
         return notes
     effective = {**values.get(COMBAT, {}), **overrides}
@@ -226,6 +318,8 @@ def validate_build(values, overrides, core, rt, slots, mode, *, complete=True):
     if not sid or "skill_level" not in effective:
         raise ValueError("Supply skill_id and skill_level in overrides")
     row = core.stage17_get_skill_row(rt.data_dir, sid)
+    if row and "learned_skills" not in values and re.search(r"GSklv\s*\(", str(row.get("Calculation")), re.I):
+        notes.append("learned_skills omitted. Skill dependencies use native defaults and grants.")
     if not row or not row.get("Slv") or not row.get("Calculation") or row["Calculation"].strip() == "0":
         raise ValueError("No supported damage formula for this skill")
     from engine import client_skills
@@ -235,7 +329,11 @@ def validate_build(values, overrides, core, rt, slots, mode, *, complete=True):
         notes.append("Maximum skill level not found in client data.")
     elif effective["skill_level"] > int(limit):
         raise ValueError("Skill level exceeds the native data range")
-    for key, label in [("cart", "CartWeight"), ("weapon", "WeaponWeight"), ("shield", "ShieldWeight")]:
+    for key, label in [
+        ("cart", "CartWeight"),
+        ("weapon", "WeaponWeight"),
+        ("shield", "ShieldWeight"),
+    ]:
         if label in row["Calculation"] and key not in effective.get("skill_weights", {}):
             raise ValueError("Supply skill_weights." + key)
     if row["Code"].split("_")[0] not in matches[0].get("selectskill", "").split("/"):

@@ -1,6 +1,6 @@
 {
   "name": "ro-equipment-calculator",
-  "version": "0.6.0-alpha.1",
+  "version": "0.6.0-alpha.2",
   "description": "查詢 RO 道具、技能與魔物，使用指定機體重算單次傷害並比較換裝。私人測試中的非官方工具。",
   "author": {"name":"RO Equipment Calculator contributors"},
   "keywords": ["RO", "equipment", "calculator"],

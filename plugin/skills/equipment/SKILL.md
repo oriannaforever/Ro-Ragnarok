@@ -20,3 +20,7 @@ tw_check.official 才是已取得的官方條目。只有 official_url 時僅提
 使用 compare_builds、explain_build_difference 或 optimize_equipment 比較相同技能、目標與攻擊屬性。說明候選範圍、失敗項、單次最小和最大傷害、段數、時間與版本。勿將區間中點說成期望值，勿將合計再次乘段數，勿推算 DPS。沒有工具結果時明說無法驗證。不得索取遊戲帳密。沒有服務端授權及使用者同意，不傳送資料給第二引擎。
 
 預設只查少量相關選項。兩套比較只傳基準與一個候選，優先回報差值與警告。使用者要求拆解時才設 detailed=true。不主動擴大搜尋預算。
+
+完整機體請用 search_skills(job_id, learned=true) 確認已學與被動技能 ID，依客戶端名稱與代碼區分近義技能。等級用 learned_skills 傳入。BUFF 另傳 buffs，AP 與條件放入 combat_state。使用同名服飾石須附實際 ID 和載體。未知隨機附魔填 unresolved_enchants，未提供遊戲畫面或回放中的準確詞條時勿猜數值。未確認觸發條件時保持關閉。
+
+先看 calculation_status。partial 必須說明影響結果的缺項和未支援效果，失敗或資料不足時不報零傷害。需要時用 detailed=true 查 character_trace 的等級、套裝來源與破防。不可將裝備授予當作已學或生效中的 BUFF，不能用同一引擎對照結果宣稱雙引擎驗證。

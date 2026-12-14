@@ -71,7 +71,11 @@ def device_check():
         damage = result["damage"]
         receipt["source"] = source
         receipt["warnings"].extend(request["warnings"] + result["warnings"])
-        actual = [damage["total_damage_min"], damage["total_damage"], damage["skill"]["hits"]]
+        actual = [
+            damage["total_damage_min"],
+            damage["total_damage"],
+            damage["skill"]["hits"],
+        ]
         receipt[case] = dict(zip(("min", "max", "hits"), actual, strict=True))
         fields = ("damage.total_damage_min", "damage.total_damage", "damage.skill.hits")
         expected = [reference[case]["fields"][field] for field in fields]
@@ -94,11 +98,18 @@ def create_build(
     native_fields=None,
     combat_overrides=None,
     include_kro=False,
+    learned_skills=None,
+    buffs=None,
+    combat_state=None,
 ):
     """Create native payload with explicit combat inputs; return chosen build and overrides.
     Only explicitly supported optional fields are accepted.
     """
-    validation.only({} if native_fields is None else native_fields, validation.EXTRA, "native_fields")
+    validation.only(
+        {} if native_fields is None else native_fields,
+        validation.EXTRA,
+        "native_fields",
+    )
     validation.combat({} if combat_overrides is None else combat_overrides)
     if buff_ids is not None:
         if not isinstance(buff_ids, list):
@@ -151,10 +162,19 @@ def create_build(
             native["buff"] = list(buff_ids)
         elif "buff" not in native:
             native["buff"] = ""
+        import character_state as state
+
+        state.configure(native, core, rt, learned_skills, buffs, combat_state)
         known_buff = core.character_build_enabled_skill_names(native["buff"], rt.data.skill_entries)
         native = engine.apply_slots(native, equipment, rt.data.parsed_items, slots)
         overrides = copy.deepcopy(combat_overrides or {})
         overrides.update(skill_id=skill_id, skill_level=integer(skill_level, "skill_level", 1))
+        if state.FIELDS & native.keys():
+            native[validation.COMBAT] = copy.deepcopy(overrides)
+            native["calculation_source"] = {
+                **engine.provenance(include_kro),
+                "core_version": core.RO_CORE_VERSION,
+            }
         warnings = validation.validate_build(native, overrides, core, rt, slots, include_kro)
         return {
             "warnings": warnings,

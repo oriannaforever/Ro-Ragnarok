@@ -23,7 +23,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from gateway import Access
-from live_check import call, connect
+from live_check import RetryRejectedOnce, call, connect
 
 
 def identity(tmp):
@@ -59,6 +59,31 @@ def settings(tmp, origin):
         RO_PUBLIC_KEY=str(tmp / "issuer.pub"),
         RO_ACCESS_FILE=str(tmp / "access.json"),
     )
+
+
+class RetryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_bounded_rate_retry(self):
+        for statuses, delay, expected in [
+            ([429, 200], "2", 2),
+            ([429, 429], "1", 2),
+            ([429], "999", 1),
+            ([503], "1", 1),
+        ]:
+            observed = []
+
+            def handle(request, statuses=statuses, delay=delay, observed=observed):
+                status = statuses[len(observed)]
+                observed.append(request.content)
+                return httpx.Response(status, headers={"Retry-After": delay})
+
+            with patch("live_check.asyncio.sleep") as wait:
+                async with httpx.AsyncClient(
+                    transport=httpx.MockTransport(handle), auth=RetryRejectedOnce()
+                ) as client:
+                    response = await client.post("http://localhost/mcp", content=b"same request")
+                self.assertEqual(observed, [b"same request"] * expected)
+                self.assertEqual(response.status_code, statuses[-1])
+                self.assertEqual(wait.await_count, expected - 1)
 
 
 class TokenTests(unittest.TestCase):

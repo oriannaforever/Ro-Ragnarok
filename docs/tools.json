@@ -138,7 +138,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Get upstream enchant table, slots, conditions and entries. Missing table is explicit. Use slot_id and query for smaller pages.",
+    "description": "Get socket enchant entries and native random option sources. Missing probability data cannot identify a roll. Use slot_id and query for smaller pages.",
     "inputSchema": {
       "properties": {
         "include_kro": {
@@ -197,7 +197,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Search attack skills by job and keyword. Set buffs=true for all-job BUFF IDs, names and exclusions.",
+    "description": "Search attacks. Use learned=true with job_id to find cross-stage skills by client name, ID or code. Use buffs=true for separate BUFF selectors.",
     "inputSchema": {
       "properties": {
         "buffs": {
@@ -214,6 +214,11 @@
           "default": 0,
           "title": "Job Id",
           "type": "integer"
+        },
+        "learned": {
+          "default": false,
+          "title": "Learned",
+          "type": "boolean"
         },
         "limit": {
           "default": 5,
@@ -839,7 +844,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets.",
+    "description": "Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. Optional learned_skills maps numeric skill ID strings to levels. Use buffs [{id or name, level}] instead of buff_ids for explicit levels. combat_state accepts ap, no_death_bonus, rescue_angel, use_client_supplements. Only supply confirmed_options with actual game_ui/replay evidence. Unconfirmed slot effects go in unresolved_enchants. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets.",
     "inputSchema": {
       "properties": {
         "base_level": {
@@ -868,6 +873,22 @@
           "default": null,
           "title": "Buff Ids"
         },
+        "buffs": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Buffs"
+        },
         "combat_overrides": {
           "anyOf": [
             {
@@ -880,6 +901,19 @@
           ],
           "default": null,
           "title": "Combat Overrides"
+        },
+        "combat_state": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Combat State"
         },
         "equipment": {
           "additionalProperties": true,
@@ -905,6 +939,19 @@
         "job_level": {
           "title": "Job Level",
           "type": "integer"
+        },
+        "learned_skills": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Learned Skills"
         },
         "monster_id": {
           "anyOf": [

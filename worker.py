@@ -69,18 +69,18 @@ def invoke(pipe, name, args, timeout):
         if len(payload) > 2_000_000:
             raise ValueError("Result too large. Use fewer candidates or a smaller page.")
     except ValueError as exc:
-        payload = json.dumps([False, str(exc)[:360]]).encode()
+        payload = json.dumps([False, "INVALID_ARGUMENT: " + str(exc)[:360]]).encode()
     except Exception as exc:
         logging.getLogger("ro").error("tool_failure=%s", type(exc).__name__)
-        payload = b'[false,"Calculation unavailable. Check data and configuration."]'
+        payload = b'[false,"UNAVAILABLE: Calculation unavailable. Check data and configuration."]'
     pipe.send_bytes(payload)
     pipe.send_bytes(str(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss).encode())
     pipe.close()
 
 
 def run(name, args, timeout=TIMEOUT):
-    if not SLOTS.acquire(blocking=False):
-        raise ValueError("Worker capacity reached")
+    if not SLOTS.acquire(timeout=min(1, timeout)):
+        raise ValueError("BUSY: Worker capacity reached. Retry after 1 second.")
     try:
         return execute(name, args, timeout)
     finally:
@@ -95,7 +95,7 @@ def execute(name, args, timeout):
         writer.close()
         try:
             if not reader.poll(max(0, timeout - (time.monotonic() - start))):
-                raise TimeoutError("Tool timed out. Narrow the request.")
+                raise TimeoutError("TIMEOUT: Tool timed out. Narrow the request.")
             ok, value = json.loads(reader.recv_bytes(2_000_000))
             memory = int(reader.recv_bytes(32))
             logging.getLogger("ro").warning(

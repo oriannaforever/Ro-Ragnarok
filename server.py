@@ -22,7 +22,9 @@ hosts = ["localhost:*", "127.0.0.1:*", "[::1]:*"]
 if origin:
     hosts.append(urlsplit(origin).netloc)
 security = TransportSecuritySettings(
-    enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=[origin] if origin else []
+    enable_dns_rebinding_protection=True,
+    allowed_hosts=hosts,
+    allowed_origins=[origin] if origin else [],
 )
 mcp = FastMCP(
     "RO 裝備計算器",
@@ -96,10 +98,12 @@ def get_enchants(
     offset: int = 0,
     limit: int = 5,
 ) -> dict[str, Any]:
-    """Get upstream enchant table, slots, conditions and entries. Missing table is explicit. Use slot_id and query for smaller pages."""
+    """Get socket enchant entries and native random option sources. Missing probability data cannot identify a roll. Use slot_id and query for smaller pages."""
     table = engine.enchant(item_id, include_kro)
-    if not table:
+    boxes = engine.state.option_boxes(item_id, include_kro)
+    if not table and not boxes:
         return lookup(include_kro, None, equipment=True)
+    table = table or {"item_id": item_id, "slots": []}
     slots = []
     for slot in table["slots"]:
         if slot_id is not None and slot["slot_id"] != slot_id:
@@ -114,14 +118,27 @@ def get_enchants(
                 "entries": rows[start : start + max(1, min(limit, 100))],
             }
         )
-    return lookup(include_kro, {**table, "slots": slots}, equipment=True)
+    return lookup(
+        include_kro,
+        {**table, "slots": slots, "random_option_sources": boxes},
+        equipment=True,
+    )
 
 
 @worker.register(mcp, READ)
 def search_skills(
-    query: str = "", job_id: int = 0, limit: int = 5, include_kro: bool = False, buffs: bool = False
+    query: str = "",
+    job_id: int = 0,
+    limit: int = 5,
+    include_kro: bool = False,
+    buffs: bool = False,
+    learned: bool = False,
 ) -> dict[str, Any]:
-    """Search attack skills by job and keyword. Set buffs=true for all-job BUFF IDs, names and exclusions."""
+    """Search attacks. Use learned=true with job_id to find cross-stage skills by client name, ID or code. Use buffs=true for separate BUFF selectors."""
+    if learned:
+        if not job_id or buffs:
+            raise ValueError("Supply job_id and disable buffs for learned skill search")
+        return lookup(include_kro, engine.state.learnable(job_id, include_kro, query, limit))
     if buffs:
         return lookup(include_kro, engine.buffs(query, limit, include_kro))
     return lookup(include_kro, engine.skills(query, job_id, limit, include_kro))
@@ -171,7 +188,17 @@ def calculate_build(
     if detailed:
         return result
     damage = result.get("damage")
-    card = {k: result[k] for k in ("source", "core_version", "damage_available", "warnings", "eligibility")}
+    card = {
+        k: result[k]
+        for k in (
+            "source",
+            "core_version",
+            "damage_available",
+            "warnings",
+            "eligibility",
+            *engine.state.STATUS,
+        )
+    }
     card["aspd"] = result["status"].get("aspd", {}).get("value")
     card["damage"] = None
     if result["damage_available"]:
@@ -200,7 +227,10 @@ def compare_builds(
 
 @worker.register(mcp, READ)
 def compare_engine_snapshots(
-    primary: dict[str, Any], reference: dict[str, Any], fields: list[dict[str, str]], tolerance: float = 0.0
+    primary: dict[str, Any],
+    reference: dict[str, Any],
+    fields: list[dict[str, str]],
+    tolerance: float = 0.0,
 ) -> dict[str, Any]:
     """Compare provided independently calculated snapshots using explicit equivalent dotted field paths. Does not call Landgris or verify provenance; caller must verify both represent identical inputs."""
     return compare_snapshots(primary, reference, fields, tolerance)
@@ -278,8 +308,11 @@ def create_character_build(
     native_fields: dict[str, Any] | None = None,
     combat_overrides: dict[str, Any] | None = None,
     include_kro: bool = False,
+    learned_skills: dict[str, Any] | None = None,
+    buffs: list[dict[str, Any]] | None = None,
+    combat_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets."""
+    """Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. Optional learned_skills maps numeric skill ID strings to levels. Use buffs [{id or name, level}] instead of buff_ids for explicit levels. combat_state accepts ap, no_death_bonus, rescue_angel, use_client_supplements. Only supply confirmed_options with actual game_ui/replay evidence. Unconfirmed slot effects go in unresolved_enchants. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets."""
     return build_tools.create_build(
         job,
         base_level,
@@ -294,6 +327,9 @@ def create_character_build(
         native_fields,
         combat_overrides,
         include_kro,
+        learned_skills,
+        buffs,
+        combat_state,
     )
 
 

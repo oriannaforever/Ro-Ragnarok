@@ -51,5 +51,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except (ValueError, KeyError, TypeError):
+        sys.exit(2)
     except Exception:
         sys.exit("Tool unavailable. Check input, support and runtime.")

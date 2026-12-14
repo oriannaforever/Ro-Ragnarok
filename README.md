@@ -1,8 +1,10 @@
-# RO 裝備計算器 MCP · 0.6.0-alpha.1
+# RO 裝備計算器 MCP · 0.6.0-alpha.2
 
 私人開發版。非官方第三方整合，與 Gravity、遊戲營運商及上游作者無隸屬關係。模型結果僅供參考。擁有者提供的紀錄顯示 Sites 第 2 版已私人安裝。此倉庫維護 Python 參考實作，線上 JavaScript 版另行部署。詳見[驗收範圍](docs/sites.md)。
 
 ## 使用
+
+完整機體可傳 learned_skills、buffs、combat_state。搜尋跨轉職技能時指定 job_id 和 learned=true。實際施放效果及裝備授予等級分開顯示。請先查看 calculation_status，再解讀傷害。詳見[完整機體與追蹤欄位](docs/character.md)。
 
 直接查詢道具、技能或魔物 ID。要比較兩套裝備，請提供一套完整機體與一份差異。預設以台服資料加上鎖定版 USER 修訂計算。選用 include_kro 才會混入韓服資料。缺值時先確認，無法計算與零傷害分開處理。
 

@@ -63,6 +63,7 @@ def build():
         for name in [
             "analysis_tools.py",
             "validation.py",
+            "character_state.py",
             "engine.py",
             "build_tools.py",
             "parity.py",
@@ -78,6 +79,8 @@ def build():
             "prepare.py",
             "invoke.py",
             "bridge.mjs",
+            "character.mjs",
+            "character-test.mjs",
             "smoke.mjs",
             "gnjoy.mjs",
             "gnjoy-test.mjs",
@@ -104,6 +107,20 @@ def build():
         for name in ["physical", "magic", "replacement", "verification"]:
             path = f"fixtures/{name}.json"
             z.write(ROOT / path, path)
+    update = target.with_name("RO-Sites-Character-0.6.0-alpha.2.zip")
+    with ZipFile(update, "w", compression=ZIP_DEFLATED) as z:
+        for name in ["UPDATE.md", "character.mjs", "character-test.mjs", "verify.mjs"]:
+            z.write(ROOT / "sites" / name, name)
+        z.write(ROOT / "docs/character.md","character.md")
+        z.writestr("tools.json", json.dumps(tools,ensure_ascii=False))
+        for name in ["character_state.py","engine.py","validation.py","build_tools.py","server.py","analysis_tools.py","tests/test_character.py"]:
+            z.write(ROOT / name, "reference/"+name)
+        for name in ["physical", "magic", "replacement", "verification"]:
+            path = f"fixtures/{name}.json"
+            z.write(ROOT / path,path)
+        for name in ["LICENSE","THIRD_PARTY_NOTICES.md"]:
+            z.write(ROOT / name,name)
+    print(update)
     print(target, digest)
     print(patch)
 

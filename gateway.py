@@ -88,7 +88,15 @@ class Access:
                     issuer=self.issuer,
                     audience=self.resource,
                     options={
-                        "require": ["exp", "iat", "sub", "client_id", "scope", "aud", "iss"],
+                        "require": [
+                            "exp",
+                            "iat",
+                            "sub",
+                            "client_id",
+                            "scope",
+                            "aud",
+                            "iss",
+                        ],
                         "strict_aud": True,
                     },
                 )
@@ -143,6 +151,8 @@ class Gateway:
         self.quota = positive_int("RO_RPM", 60, 10000)
         self.limit = positive_int("RO_REQUEST_BYTES", 131072, 1048576)
         self.active = 0
+        self.waiting = 0
+        self.slots = asyncio.BoundedSemaphore(self.capacity)
         self.counts = Counter()
         self.recent = defaultdict(deque)
         self.ready = False
@@ -170,7 +180,11 @@ class Gateway:
             return await respond(200 if self.ready or path == "/healthz" else 503)
         if (
             self.access.issuer
-            and path in ("/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource")
+            and path
+            in (
+                "/.well-known/oauth-protected-resource/mcp",
+                "/.well-known/oauth-protected-resource",
+            )
             and scope["method"] == "GET"
         ):
             return await respond(
@@ -199,10 +213,14 @@ class Gateway:
         hits = self.recent[user]
         while hits and hits[0] <= now - 60:
             hits.popleft()
-        if len(hits) >= self.quota or self.active >= self.capacity:
+        if len(hits) >= self.quota or self.waiting >= self.capacity * 2:
             self.counts["limited"] += 1
             return await respond(
                 429,
+                data={
+                    "status": 429,
+                    "error": "RATE_LIMIT" if len(hits) >= self.quota else "BUSY",
+                },
                 extra={
                     "Retry-After": str(max(1, int(hits[0] + 61 - now))) if len(hits) >= self.quota else "1"
                 },
@@ -216,8 +234,19 @@ class Gateway:
             return await respond(413)
         if headers.get("content-encoding", "identity") != "identity":
             return await respond(415)
+        self.waiting += 1
+        try:
+            async with asyncio.timeout(2):
+                await self.slots.acquire()
+        except TimeoutError:
+            self.counts["limited"] += 1
+            return await respond(429, {"status": 429, "error": "BUSY"}, {"Retry-After": "1"})
+        finally:
+            self.waiting -= 1
         self.active += 1
         try:
+            if self.access.authorize(headers["authorization"]) != user:
+                return await respond(401, extra={"WWW-Authenticate": self.access.challenge()})
             body = bytearray()
             try:
                 async with asyncio.timeout(8):
@@ -257,6 +286,7 @@ class Gateway:
 
             await self.app(scope, replay, counted)
         finally:
+            self.slots.release()
             self.active -= 1
             logging.getLogger("ro").warning("active=%d counts=%s", self.active, dict(self.counts))
 

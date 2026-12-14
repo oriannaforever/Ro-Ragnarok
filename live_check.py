@@ -1,5 +1,6 @@
 """MCP SDK client for private readiness checks. Never send a token to plaintext remote URLs."""
 
+import asyncio
 import os
 import ssl
 from contextlib import asynccontextmanager
@@ -20,8 +21,25 @@ landgris_native_compute create_character_build""".split()
 )
 
 
+class RetryRejectedOnce(httpx.Auth):
+    """Used only by the private test client. Only retry pre-dispatch 429s."""
+
+    requires_request_body = True
+
+    async def async_auth_flow(self, request):
+        response = yield request
+        if response.status_code != 429:
+            return
+        retry = response.headers.get("retry-after", "")
+        if not retry.isascii() or not retry.isdecimal() or len(retry) > 2 or not 1 <= int(retry) <= 61:
+            return
+        await response.aread()
+        await asyncio.sleep(int(retry))
+        yield request
+
+
 @asynccontextmanager
-async def connect(url, token=None):
+async def connect(url, token=None, *, retry_rejected=False):
     u = urlsplit(url)
     if (
         (u.scheme != "https" and not (u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1", "::1")))
@@ -36,7 +54,11 @@ async def connect(url, token=None):
         token = Path(os.environ.get("RO_TOKEN_FILE", ".private/token")).read_text().strip()
     tls = ssl.create_default_context(cafile=os.getenv("RO_CA_FILE"))
     async with httpx.AsyncClient(
-        headers={"Authorization": "Bearer " + token}, timeout=65, follow_redirects=False, verify=tls
+        headers={"Authorization": "Bearer " + token},
+        timeout=65,
+        follow_redirects=False,
+        verify=tls,
+        auth=RetryRejectedOnce() if retry_rejected else None,
     ) as client:
         async with streamable_http_client(url, http_client=client, terminate_on_close=False) as (
             read,

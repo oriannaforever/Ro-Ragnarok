@@ -18,4 +18,4 @@ if [[ ! -f .private/secrets/access.json ]]; then
     install -m 0444 .private/access.json .private/secrets/access.json
 fi
 chmod 0755 .private/secrets
-docker build --network=none -t "${RO_IMAGE:-ro-mcp:0.6.0-alpha.1}" .
+docker build --network=none -t "${RO_IMAGE:-ro-mcp:0.6.0-alpha.2}" .

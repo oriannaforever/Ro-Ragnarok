@@ -13,7 +13,7 @@ const validators = new Map(tools.map(tool => [
 export function createRoServer({isOwner,enableGnjoy=false,enableRagnaPlace=false} = {}) {
   if (typeof isOwner !== 'function') throw new TypeError('A verified owner session is required');
   const server = new Server(
-    {name: 'ro-equipment-calculator', version: '0.6.0-alpha.1'},
+    {name: 'ro-equipment-calculator', version: '0.6.0-alpha.2'},
     {capabilities: {tools: {}}},
   );
 
@@ -44,10 +44,14 @@ export function createRoServer({isOwner,enableGnjoy=false,enableRagnaPlace=false
       throw new McpError(ErrorCode.InvalidParams, 'Unknown tool or invalid arguments');
     }
     try {
-      const result = await invoke(name, args, {enableGnjoy,enableRagnaPlace});
+      const result = await invoke(name, args, {enableGnjoy,enableRagnaPlace,reauthorize:requireOwner});
       return {structuredContent: result, content: [{type: 'text', text: JSON.stringify(result)}]};
-    } catch {
-      return {isError: true, content: [{type: 'text', text: '無法完成計算，請檢查資料、參數與用量限制。'}]};
+    } catch (error) {
+      if (error instanceof McpError) throw error;
+      const labels={BUSY:'目前忙碌，請稍後重試。', RATE_LIMIT:'已達每分鐘上限。', TIMEOUT:'計算逾時，請縮小範圍。',
+        INVALID_ARGUMENT:'請檢查輸入與相容性。', UNAVAILABLE:'計算暫時無法使用。'};
+      const code=Object.hasOwn(labels,error.message)?error.message:'UNAVAILABLE';
+      return {isError: true, content: [{type: 'text', text: code+' '+labels[code]}]};
     }
   });
   return server;

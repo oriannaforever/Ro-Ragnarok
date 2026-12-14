@@ -6,6 +6,7 @@
 !.private/wheels/*.whl
 !analysis_tools.py
 !build_tools.py
+!character_state.py
 !engine.py
 !gateway.py
 !integrity.py

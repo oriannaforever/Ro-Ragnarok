@@ -9,11 +9,12 @@ import tempfile
 from functools import lru_cache
 from threading import RLock
 
+import character_state as state
 import integrity
 import validation
 from integrity import UPSTREAM, UPSTREAM_SHA
 
-VERSION = "0.6.0-alpha.1"
+VERSION = "0.6.0-alpha.2"
 LOCK = RLock()
 COMBAT = "_roitemsearch_combat"
 
@@ -85,6 +86,9 @@ def info(include_kro=False):
                 validation.NUMBERS | validation.TOGGLES | {"special", "skill_weights"}
             ),
             "special_flags": sorted(validation.SPECIAL),
+            "character_fields": sorted(state.FIELDS),
+            "combat_state_fields": sorted(state.SWITCHES | {"ap"}),
+            "independent_engine_verified": False,
             "core_version": core.RO_CORE_VERSION,
             "include_kro": include_kro,
             "slots": slots,
@@ -97,7 +101,15 @@ def info(include_kro=False):
         }
 
 
-def search(query, part=None, limit=20, include_kro=False, offset=0, field_type="裝備", equipped_item_id=None):
+def search(
+    query,
+    part=None,
+    limit=20,
+    include_kro=False,
+    offset=0,
+    field_type="裝備",
+    equipped_item_id=None,
+):
     with LOCK:
         core, rt, slots = load_engine(include_kro)
         if part is not None and part not in slots:
@@ -162,7 +174,12 @@ def buffs(query="", limit=30, include_kro=False):
     with LOCK:
         _, rt, _ = load_engine(include_kro)
         return [
-            dict(name=k, ids=v.get("buff"), kind=v.get("type"), exclusive=v.get("exclusive"))
+            dict(
+                name=k,
+                ids=v.get("buff"),
+                kind=v.get("type"),
+                exclusive=v.get("exclusive"),
+            )
             for k, v in rt.data.skill_entries.items()
             if query.casefold() in f"{k} {v.get('buff', '')}".casefold()
         ][: max(1, min(100, limit))]
@@ -243,17 +260,15 @@ def calculate(build, overrides=None, include_kro=False):
         notes = validation.validate_build(
             build, {} if overrides is None else overrides, core, rt, slots, include_kro
         )
-        result = core.calculate_character_build(
-            copy.deepcopy(build),
-            runtime=rt,
-            refine_parts=slots,
-            runtime_overrides=copy.deepcopy(overrides or {}),
-        )
+        result, context, details = state.run(core, rt, slots, build, overrides or {})
         native = result.to_dict()
+        native["build"].update({key: copy.deepcopy(build[key]) for key in state.FIELDS if key in build})
         native["warnings"] = [*native.get("warnings", []), *notes]
         # Original effect dict: preserve each value and source; convert tuple keys to rows for JSON.
         effect_dict = getattr(result.effect_result, "legacy_effect_dict", {}) or {}
         trace = [{"name": k[0], "unit": k[1], "entries": v} for k, v in effect_dict.items()]
+        available = summary(native)["available"]
+        state.trace(core, rt, build, native, effect_dict, context, details, available)
         return {
             "source": provenance(include_kro),
             "eligibility": "Slot/data checks only. Verify job, level, points, grade, refine and enchant conditions in game.",
@@ -261,13 +276,13 @@ def calculate(build, overrides=None, include_kro=False):
             "upstream_commit": revision(),
             "core_version": core.RO_CORE_VERSION,
             "include_kro": include_kro,
-            "damage_available": summary(native)["available"],
+            "damage_available": available,
             "effect_trace": trace,
             **native,
         }
 
 
-def resolve_name(value, items):
+def resolve_name(value, items, ids=None, field=None):
     if value is None or value == "":
         return ""
     if isinstance(value, bool):
@@ -277,17 +292,18 @@ def resolve_name(value, items):
         if not data or not data.get("name"):
             raise ValueError(f"Unknown item ID {value}")
         name = data["name"]
-        # Native input is name, not ID: refuse ambiguous mappings rather than silently selecting wrong item.
         matches = [k for k, v in items.items() if v.get("name") == name]
         if len(matches) != 1:
-            raise ValueError(f"ID {value} maps to ambiguous native name {name}: {matches}")
+            if ids is None:
+                raise ValueError(f"Ambiguous native name {name}: {matches}")
+            ids[field] = int(value)
         return name
     if not isinstance(value, str):
         raise ValueError("Item must be an ID or exact name")
-    matches = [v["name"] for v in items.values() if v.get("name") == value or v.get("base_name") == value]
+    matches = [k for k, v in items.items() if v.get("name") == value or v.get("base_name") == value]
     if len(matches) != 1:
-        raise ValueError(f"Item name {value!r} is missing or ambiguous; search for exact ID.")
-    return matches[0]
+        raise ValueError(f"Missing or ambiguous item {value!r}. Candidate IDs {matches[:12]}. Supply an ID.")
+    return items[matches[0]]["name"]
 
 
 def apply_slots(build, changes, items, slots):
@@ -295,6 +311,11 @@ def apply_slots(build, changes, items, slots):
     out = copy.deepcopy(build)
     if not isinstance(changes, dict):
         raise ValueError("equipment must be a mapping of slot names to objects")
+    ids = out.get("item_ids", {})
+    unresolved = out.get("unresolved_enchants", {})
+    confirmed = out.get("confirmed_options", {})
+    if not all(isinstance(x, dict) for x in (ids, unresolved, confirmed)):
+        raise ValueError("Invalid equipment metadata")
     for part, spec in changes.items():
         if part not in slots:
             raise ValueError(f"Unknown slot {part}; inspect engine_info")
@@ -302,7 +323,15 @@ def apply_slots(build, changes, items, slots):
             spec = {"item": None}
         if not isinstance(spec, dict) or "item" not in spec:
             raise ValueError(f"{part}: replacement requires item (or null)")
-        unknown = set(spec) - {"item", "refine", "grade", "cards", "note"}
+        unknown = set(spec) - {
+            "item",
+            "refine",
+            "grade",
+            "cards",
+            "note",
+            "unresolved_enchants",
+            "confirmed_options",
+        }
         if unknown:
             raise ValueError(f"{part}: unknown fields {sorted(unknown)}")
         if spec.get("note", "") != "":
@@ -320,9 +349,18 @@ def apply_slots(build, changes, items, slots):
             cards or refine or str(grade).upper() not in {"N", "0"} or spec.get("note")
         ):
             raise ValueError(f"{part}: cannot attach effects to empty slot")
+        for suffix in ("_equip", "_card1", "_card2", "_card3", "_card4"):
+            ids.pop(part + suffix, None)
+        for key, values in (
+            ("unresolved_enchants", unresolved),
+            ("confirmed_options", confirmed),
+        ):
+            values.pop(part, None)
+            if key in spec:
+                values[part] = copy.deepcopy(spec[key])
         out.update(
             {
-                part + "_equip": resolve_name(spec["item"], items),
+                part + "_equip": resolve_name(spec["item"], items, ids, part + "_equip"),
                 part: refine,
                 part + "_階級": grade,
                 part + "_note": spec.get("note", ""),
@@ -331,7 +369,17 @@ def apply_slots(build, changes, items, slots):
         # Old alternate field is removed; native reads part first.
         out.pop(part + "_refine", None)
         for i in range(1, 5):
-            out[f"{part}_card{i}"] = resolve_name(cards[i - 1], items) if i <= len(cards) else ""
+            field = f"{part}_card{i}"
+            out[field] = resolve_name(cards[i - 1], items, ids, field) if i <= len(cards) else ""
+    for key, metadata in (
+        ("item_ids", ids),
+        ("unresolved_enchants", unresolved),
+        ("confirmed_options", confirmed),
+    ):
+        if metadata:
+            out[key] = metadata
+        else:
+            out.pop(key, None)
     return out
 
 
@@ -346,7 +394,11 @@ def prepare_build(native, equipment, include_kro=False):
 def summary(result):
     damage = result.get("damage")
     if not isinstance(damage, dict):
-        return {"available": False, "warnings": result.get("warnings", [])}
+        return {
+            **{k: result[k] for k in state.STATUS if k in result},
+            "available": False,
+            "warnings": result.get("warnings", []),
+        }
     lo, hi = damage.get("total_damage_min"), damage.get("total_damage")
     if (
         not all(
@@ -356,9 +408,13 @@ def summary(result):
     ):
         return {
             "available": False,
-            "warnings": [*result.get("warnings", []), "Native damage range invalid or missing"],
+            "warnings": [
+                *result.get("warnings", []),
+                "Native damage range invalid or missing",
+            ],
         }
     return {
+        **{k: result[k] for k in state.STATUS if k in result},
         "available": True,
         "minimum": damage.get("total_damage_min"),
         "maximum": damage.get("total_damage"),
@@ -403,7 +459,25 @@ def compare(base, variants, overrides=None, include_kro=False, detailed=False):
             validation.only(v, {"patch", "equipment", "label"}, "variant")
             patch = v.get("patch", {})
             if any(
-                k.endswith(("_equip", "_note", "_階級", "_refine", "_card1", "_card2", "_card3", "_card4"))
+                k
+                in {
+                    "item_ids",
+                    "confirmed_options",
+                    "unresolved_enchants",
+                    "calculation_source",
+                }
+                or k.endswith(
+                    (
+                        "_equip",
+                        "_note",
+                        "_階級",
+                        "_refine",
+                        "_card1",
+                        "_card2",
+                        "_card3",
+                        "_card4",
+                    )
+                )
                 or k + "_equip" in base
                 for k in patch
             ):

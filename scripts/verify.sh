@@ -17,3 +17,6 @@ for f in physical magic swapped; do
     echo "$f: native and live parity OK"
 done
 python contract.py "$url" | tee "$run/contract.json"
+if [[ -f .private/character-regression.json && "$url" == http://127.0.0.1:*/mcp ]]; then
+    python verify_character.py "$url" | tee "$run/character.json"
+fi

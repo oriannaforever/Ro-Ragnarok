@@ -81,7 +81,14 @@ def trace_delta(base, candidate):
         if ae[k] != be[k]
     ]
     out = {
-        "warnings": {"baseline": base.get("warnings", []), "candidate": candidate.get("warnings", [])},
+        "warnings": {
+            "baseline": base.get("warnings", []),
+            "candidate": candidate.get("warnings", []),
+        },
+        "calculation_status": {
+            "baseline": base.get("calculation_status"),
+            "candidate": candidate.get("calculation_status"),
+        },
         "same_resolved_scenario": same_scenario(base, candidate),
         "native_breakdown": rows,
         "changed_effect_sources": changes,
@@ -90,7 +97,10 @@ def trace_delta(base, candidate):
     if out["same_resolved_scenario"]:
         alo, ahi = damage_range(base)
         blo, bhi = damage_range(candidate)
-        out["damage_change_percent"] = {"min": engine.relative(alo, blo), "max": engine.relative(ahi, bhi)}
+        out["damage_change_percent"] = {
+            "min": engine.relative(alo, blo),
+            "max": engine.relative(ahi, bhi),
+        }
     return out
 
 
@@ -152,6 +162,7 @@ def optimize(
                 "score": metric(r),
                 "change_pct": engine.relative(base_score, metric(r)),
                 "warnings": result.get("warnings", []),
+                **{k: result[k] for k in engine.state.STATUS if k in result},
                 "equipment_warnings": (result.get("equipment") or {}).get("warnings", []),
             }
             # Upstream warnings are retained and excluded from the clean ranking, not declared illegal.
@@ -160,7 +171,13 @@ def optimize(
             else:
                 valid.append(row)
         except Exception as exc:
-            errors.append({"index": index, "equipment": choices, "error": f"{type(exc).__name__}: {exc}"})
+            errors.append(
+                {
+                    "index": index,
+                    "equipment": choices,
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+            )
     valid.sort(key=lambda r: (-r["score"], r["index"]))
     flagged.sort(key=lambda r: (-r["score"], r["index"]))
     return {
@@ -175,6 +192,7 @@ def optimize(
             "maximum": base_range[1],
             "score": base_score,
             "warnings": baseline.get("warnings", []),
+            **{k: baseline[k] for k in engine.state.STATUS if k in baseline},
         },
         "ranked": valid[:top],
         "flagged_not_ranked": flagged[:top],
@@ -183,13 +201,27 @@ def optimize(
     }
 
 
-def candidate_page(slot, query="", offset=0, limit=30, refine=0, grade="N", cards=None, include_kro=False):
+def candidate_page(
+    slot,
+    query="",
+    offset=0,
+    limit=30,
+    refine=0,
+    grade="N",
+    cards=None,
+    include_kro=False,
+):
     """Generate explicit specs from a native slot-filtered search. No auto assumption that all jobs may equip them."""
     info = engine.search(query, slot, limit, include_kro, offset)
     if not isinstance(info, dict) or not isinstance(info.get("items"), list):
         raise ValueError("Unexpected native equipment search shape")
     candidates = [
-        {"item": item["item_id"], "refine": refine, "grade": grade, "cards": copy.deepcopy(cards or [])}
+        {
+            "item": item["item_id"],
+            "refine": refine,
+            "grade": grade,
+            "cards": copy.deepcopy(cards or []),
+        }
         for item in info["items"]
     ]
     return {

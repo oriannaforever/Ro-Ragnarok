@@ -117,19 +117,31 @@ class AdapterTests(unittest.TestCase):
 
     def test_trace(self):
         fake_result = NS(
-            to_dict=lambda: {"damage": None},
+            to_dict=lambda: {"damage": None, "build": {}},
             effect_result=NS(legacy_effect_dict={("MATK", ""): [(10, "test")]}),
         )
-        fake_core = NS(RO_CORE_VERSION="TEST", calculate_character_build=lambda *a, **kw: fake_result)
+        fake_core = NS(
+            RO_CORE_VERSION="TEST",
+            calculate_character_build=lambda *a, **kw: fake_result,
+        )
         with (
             patch("validation.validate_build", return_value=[]),
             patch("engine.load_engine", return_value=(fake_core, NS(), SLOTS)),
+            patch(
+                "engine.state.run",
+                return_value=(
+                    fake_result,
+                    NS(enabled_skill_levels={}, used_skill_levels={}),
+                    {"items": {}, "buffs": [], "unsupported": [], "supplements": {}},
+                ),
+            ),
             patch("engine.revision", return_value="mock"),
             patch("engine.provenance", return_value={}),
         ):
             res = engine.calculate({})
         self.assertEqual(res["effect_trace"][0]["entries"], [(10, "test")])
         self.assertFalse(res["damage_available"])
+        self.assertEqual(res["calculation_status"], "failed")
 
 
 if __name__ == "__main__":
