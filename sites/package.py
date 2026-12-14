@@ -101,7 +101,7 @@ def build():
         ]:
             z.write(ROOT / "sites" / name, name)
         z.write(ROOT / "plugin/skills/equipment/SKILL.md", "usage.md")
-        z.write(ROOT / "plugin/skills/equipment/references/calculation-standard-v2.md", "calculation-standard-v2.md")
+        z.write(ROOT / "plugin/skills/equipment/references/calculation-standard-v2.md", "references/calculation-standard-v2.md")
         z.writestr("handlers.py", source)
         z.writestr("tools.json", json.dumps(tools, ensure_ascii=False))
         z.writestr("native.sha256", "".join(f"{v}  {k}\n" for k, v in hashes.items()))
@@ -143,7 +143,7 @@ def package_update():
         z.writestr("allowed-functions.json", json.dumps(sorted(random_options.FUNCTIONS)))
         z.write(ROOT / "docs/character.md", "character.md")
         z.write(ROOT / "plugin/skills/equipment/SKILL.md", "usage.md")
-        z.write(ROOT / "plugin/skills/equipment/references/calculation-standard-v2.md", "calculation-standard-v2.md")
+        z.write(ROOT / "plugin/skills/equipment/references/calculation-standard-v2.md", "references/calculation-standard-v2.md")
         z.writestr("tools.json", json.dumps(site_tools(), ensure_ascii=False))
         z.write(ROOT / "tw_random_options.json", "tw_random_options.json")
         for name in [
