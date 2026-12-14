@@ -5,7 +5,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Get native versions, slot keys and stats. include_kro mixes servers. Only for explicit client tests, verify=true checks one pinned TW item and recomputes physical and magic examples, returning a fresh receipt instead of metadata.",
+    "description": "Get versions, slot keys, stats and character_features for TW random options and cross-stage skill points. include_kro mixes servers. Only for explicit client tests, verify=true checks one pinned TW item and recomputes physical and magic examples, returning a fresh receipt instead of metadata.",
     "inputSchema": {
       "properties": {
         "include_kro": {
@@ -376,7 +376,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Convert ID/name based whole-slot specs into native CharacterBuild. Example equipment={頭上:{item:null}}. Replaced slots clear old cards/notes/refine/grade unless explicitly supplied. Other fields are preserved. Use native stat, job, target and skill fields from engine_info or exported build.",
+    "description": "Replace whole slots by ID/name or remove with item=null. Include all retained cards, refine, grade and TW random_options like [{\"line\":2,\"text\":\"攻擊後延遲-3%\"}]. A roll has no item ID. Keep its sign and unit. Other slots are preserved.",
     "inputSchema": {
       "properties": {
         "equipment": {
@@ -415,7 +415,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Return single-cast damage, timing and warnings. Set detailed=true for original status, breakdown and sources. Missing damage is not zero.",
+    "description": "Return single-cast damage, timing, warnings and point_budget when available. Later stages may pay for earlier skills. Only shortfall indicates insufficient points. Use detailed=true for effect sources and point_groups. Missing damage is unknown.",
     "inputSchema": {
       "properties": {
         "build": {

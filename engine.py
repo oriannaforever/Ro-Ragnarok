@@ -14,7 +14,7 @@ import integrity
 import validation
 from integrity import UPSTREAM, UPSTREAM_SHA
 
-VERSION = "0.6.0-alpha.2"
+VERSION = "0.6.0-alpha.3"
 LOCK = RLock()
 COMBAT = "_roitemsearch_combat"
 
@@ -87,6 +87,10 @@ def info(include_kro=False):
             ),
             "special_flags": sorted(validation.SPECIAL),
             "character_fields": sorted(state.FIELDS),
+            "character_features": {
+                "random_options": not include_kro,
+                "later_points_for_earlier_skills": True,
+            },
             "combat_state_fields": sorted(state.SWITCHES | {"ap"}),
             "independent_engine_verified": False,
             "core_version": core.RO_CORE_VERSION,

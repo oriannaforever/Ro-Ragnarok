@@ -10,6 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import integrity
+import random_options
 
 
 def site_tools():
@@ -120,11 +121,24 @@ def build():
 
 def package_update():
     """Package only site integration files, without bundling upstream or player data."""
-    update = ROOT / "dist/RO-Sites-Character-0.6.0-alpha.2-options.zip"
+    manifest = json.loads((ROOT / "plugin/.codex-plugin/plugin.json").read_text(encoding="utf-8"))
+    # The existing Site owns its URL, identity, authentication and access policy.
+    # Do not copy the generic .mcp.json placeholder into an in-place update.
+    patch = {
+        "version": manifest["version"],
+        "description": manifest["description"],
+        "interface": {
+            key: manifest["interface"][key]
+            for key in ("shortDescription", "longDescription", "defaultPrompt")
+        },
+    }
+    update = ROOT / "dist" / f"RO-Sites-Plugin-{manifest['version']}.zip"
     update.parent.mkdir(exist_ok=True)
     with ZipFile(update, "w", compression=ZIP_DEFLATED) as z:
-        for name in ["UPDATE.md", "character.mjs", "character-test.mjs", "verify.mjs"]:
+        for name in ["UPDATE.md", "character.mjs"]:
             z.write(ROOT / "sites" / name, name)
+        z.writestr("plugin-update.json", json.dumps(patch, ensure_ascii=False, indent=2))
+        z.writestr("allowed-functions.json", json.dumps(sorted(random_options.FUNCTIONS)))
         z.write(ROOT / "docs/character.md", "character.md")
         z.write(ROOT / "plugin/skills/equipment/SKILL.md", "usage.md")
         z.writestr("tools.json", json.dumps(site_tools(), ensure_ascii=False))
@@ -138,12 +152,8 @@ def package_update():
             "build_tools.py",
             "server.py",
             "analysis_tools.py",
-            "tests/test_character.py",
         ]:
             z.write(ROOT / name, "reference/" + name)
-        for name in ["physical", "magic", "replacement", "verification"]:
-            path = f"fixtures/{name}.json"
-            z.write(ROOT / path, path)
         for name in ["LICENSE", "THIRD_PARTY_NOTICES.md"]:
             z.write(ROOT / name, name)
     return update

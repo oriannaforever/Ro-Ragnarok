@@ -58,7 +58,7 @@ READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=F
 
 @worker.register(mcp, READ)
 def engine_info(include_kro: bool = False, verify: bool = False) -> dict[str, Any]:
-    """Get native versions, slot keys and stats. include_kro mixes servers. Only for explicit client tests, verify=true checks one pinned TW item and recomputes physical and magic examples, returning a fresh receipt instead of metadata."""
+    """Get versions, slot keys, stats and character_features for TW random options and cross-stage skill points. include_kro mixes servers. Only for explicit client tests, verify=true checks one pinned TW item and recomputes physical and magic examples, returning a fresh receipt instead of metadata."""
     if verify:
         if include_kro:
             raise ValueError("The device check requires TW mode")
@@ -185,7 +185,7 @@ def get_monster(monster_id: int, include_kro: bool = False) -> dict[str, Any]:
 def prepare_build(
     native: dict[str, Any], equipment: dict[str, Any], include_kro: bool = False
 ) -> dict[str, Any]:
-    """Convert ID/name based whole-slot specs into native CharacterBuild. Example equipment={頭上:{item:null}}. Replaced slots clear old cards/notes/refine/grade unless explicitly supplied. Other fields are preserved. Use native stat, job, target and skill fields from engine_info or exported build."""
+    """Replace whole slots by ID/name or remove with item=null. Include all retained cards, refine, grade and TW random_options like [{"line":2,"text":"攻擊後延遲-3%"}]. A roll has no item ID. Keep its sign and unit. Other slots are preserved."""
     return engine.prepare_build(native, equipment, include_kro)
 
 
@@ -196,7 +196,7 @@ def calculate_build(
     include_kro: bool = False,
     detailed: bool = False,
 ) -> dict[str, Any]:
-    """Return single-cast damage, timing and warnings. Set detailed=true for original status, breakdown and sources. Missing damage is not zero."""
+    """Return single-cast damage, timing, warnings and point_budget when available. Later stages may pay for earlier skills. Only shortfall indicates insufficient points. Use detailed=true for effect sources and point_groups. Missing damage is unknown."""
     result = engine.calculate(build, overrides, include_kro)
     if detailed:
         return result
@@ -213,6 +213,14 @@ def calculate_build(
         )
     }
     card["aspd"] = result["status"].get("aspd", {}).get("value")
+    trace = result.get("character_trace", {})
+    if "point_budget" in trace:
+        card["point_budget"] = trace["point_budget"]
+    if trace.get("confirmed_options"):
+        card["confirmed_options"] = {
+            slot: [{k: row[k] for k in ("line", "code", "value", "display")} for row in entries]
+            for slot, entries in trace["confirmed_options"].items()
+        }
     card["damage"] = None
     if result["damage_available"]:
         timing = damage.get("skill_timing") or {}

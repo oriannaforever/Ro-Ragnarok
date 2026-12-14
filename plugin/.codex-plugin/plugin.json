@@ -1,7 +1,7 @@
 {
   "name": "ro-equipment-calculator",
-  "version": "0.6.0-alpha.2",
-  "description": "查詢 RO 道具、技能與魔物，使用指定機體重算單次傷害並比較換裝。私人測試中的非官方工具。",
+  "version": "0.6.0-alpha.3",
+  "description": "查詢 RO 道具、技能與魔物，按角色配點與隨機附魔計算單次傷害、比較換裝。私人非官方工具。",
   "author": {"name":"RO Equipment Calculator contributors"},
   "keywords": ["RO", "equipment", "calculator"],
   "mcpServers": "./.mcp.json",
@@ -11,14 +11,14 @@
     "developerName": "RO Equipment Calculator contributors",
     "category": "Productivity",
     "shortDescription": "查裝備、算傷害、比較換裝",
-    "longDescription": "非官方 RO 計算工具。依授權服務的資料版本提供台服為主的查詢、機體傷害區間與候選組合分析。結果為模型估算。",
+    "longDescription": "台服 RO 非官方計算工具。可用遊戲詞條原文或裝備截圖提供隨機附魔，按轉職階段核算技能點，再依指定機體比較傷害區間。結果為模型估算。",
     "brandColor": "#174B50",
     "composerIcon": "./assets/icon.svg",
     "logo": "./assets/icon.svg",
     "capabilities": [],
     "defaultPrompt": [
       "查詢道具 600030 的完整描述和橫揮斬附魔。",
-      "查詢技能 5216 的段數與最高等級。",
+      "查血腥騎士盾牌第二條可以有哪些攻擊後延遲附魔。",
       "比較兩件灰狼鞋子的換裝結果，缺少機體資訊時先詢問我。"
     ]
   }

@@ -25,4 +25,10 @@ tw_check.official 才是已取得的官方條目。只有 official_url 時僅提
 
 先看 calculation_status。partial 必須說明影響結果的缺項和未支援效果，失敗或資料不足時不報零傷害。需要時用 detailed=true 查 character_trace 的等級、套裝來源與破防。不可將裝備授予當作已學或生效中的 BUFF，不能用同一引擎對照結果宣稱雙引擎驗證。
 
-查隨機附魔時，先用 get_enchants 取得本地範圍與官網搜尋連結。可用網頁搜尋時，優先 Google 搜尋「台服裝備正式名稱 附魔 site:ro.gnjoy.com.tw」。查看前幾個官方公告，核對內文的目標裝備、附魔材料、第一條與第二條等位置、版本及範圍。不能用摘要或網址替代原文。僅傳公開裝備名稱。已知的實際隨機能力放在該部位 random_options，例如 [{"line":2,"text":"攻擊後延遲-3%"}]。不要索取隨機詞條的物品 ID，不要填入 cards 或重複加入本體和精煉效果。承認後期剩餘點數可用於前期技能，依 point_budget.shortfall 判斷是否超支。
+## 隨機附魔與技能點
+
+- 先看 engine_info 的 character_features。舊版服務沒有支援標記時，核對線上工具說明，未支援的欄位要明示，不能悄悄省略後回報完整結果。
+- 玩家提供圖或文字時，直接讀出裝備、位置、正負號、數值和單位。可辨識的台服隨機詞條填在 equipment[部位].random_options，例如 [{"line":2,"text":"攻擊後延遲-3%"}]。用遊戲原文，簡體可轉為台服用語。不要要求玩家找附魔 ID、寫 JSON 或輸入函數。不要重複加入本體、精煉或卡片已有的效果。不可混用攻擊後延遲、技能後延遲與固定 ASPD。
+- 查可選範圍用 get_enchants，按 query 篩選。同一裝備有多個來源時先比對材料，仍有歧義才詢問。若有網頁查詢權限，優先以 Google 搜尋「台服裝備正式名稱 附魔 site:ro.gnjoy.com.tw」。查閱公告內文核對版本、裝備、材料、行號和範圍，只傳公開裝備名稱。連結或搜尋摘要不能當作已確認的詞條。
+- 裝備實際值、附魔範圍表和假設配裝分開處理。缺少某一行時保留已知行，未辨識原文存 unresolved_enchants，不自動取滿值。若要求模擬，標明假設。對照 calculate_build 回傳的 confirmed_options，說明未生效或缺表的部分。換裝時傳入新裝備實際保留的全部欄位。
+- 後期點數可學習前期技能。依 point_budget.shortfall 判斷可用點數是否不足，不能拿某階的 used 減 native_cap 當總缺額。要解釋來源才查 detailed=true 的 character_trace.point_groups[].funded_by。保留技能等級與前置條件警告。

@@ -1,11 +1,39 @@
-# RO 裝備計算器私人站點增量更新
+# RO 裝備計算器 · 私人原站更新
 
-用於既有 JavaScript 站點。此包提供輔助函式、驗收與參考實作。實際線上引擎位於另一份私有原始碼，需在該站點的開發環境整合。保留僅限本人、現有權限及原生引擎。不得公開、開啟付費服務或將私人回歸資料放進前端、日誌、Git 或部署資源。
+在現有 Sites 專案套用兩項修正。沿用站點、插件識別碼、MCP 路徑、擁有者身分驗證、僅本人存取、授權和限流設定。保留目前版本以便回退。不要建立副本、分享、公開、增加外部服務或啟用付費資源。此包提供原站編輯用的程式與設定，不能直接在插件目錄匯入。
 
-1. 在伺服器採用 tools.json 中 17 個工具的介面。保留原站點所有者檢查和官網優先規則。先讀 character.md 及 usage.md。reference/ 內的 Python 僅供對照，不必在站點啟動 Python。
-2. 在 create_character_build 匯入選定職業完整的 Stage19 nodes 和 groups。每次計算建立獨立 createSkillContext(learned, nodes, groups)。用 snapshot() 的 point_groups 與 point_budget 取代舊版逐階上限判斷。只有 shortfall 大於 0 才提示技能點不足。接上兩個等級讀取函式。將授予技能的預處理接到 enable，主動施放接到 use。被動按原 skillbuff 資料執行一次。BUFF 等級資料僅按 reference/character_state.py 的核實條件補入，列明來源。不要改寫公式或把所有已學技能設為開啟。
-3. 以 selectItemById 選中實際資料。仍要驗證部位與服飾石腳本，保留 item_ids。預處理、原生腳本及套裝都用相同的 ID。裝備更換、比較與最佳化都必須重建上下文，不要保留失效的套裝或詞條。preflight 與計算都拒絕任意 Lua 或自訂公式。
-   - 隨機詞條獨立於 cards。以已核准的台服數字效果對照表建立 names，以 optionProfiles(itemId, boxes, supplements) 合併原生 Lapine 來源與 tw_random_options.json 的補充資料。多來源時依 box 指定，只有原生表缺漏才使用補充資料。不可將玩家提供的表或網頁腳本直接交給計算器。
-   - 外部輸入用 random_options，兼容 confirmed_options。先確認部位、來源與精煉，再呼叫 resolveRolls(options, names, profile)。依 records 的 code、value 在原引擎套用一次，保留來源、未填行和缺表警告。換裝時清空舊紀錄。get_enchants 將 enchantSearchURL(item) 放在 tw_check.enchant_search_url。item 來自台服道具表，只使用公開道具名稱。僅提供連結時，仍要標記官網未核實。
-4. 依 character.md 匯出角色、狀態、來源、缺項及實際等級。保留原生的負段數處理。checkSplitCast 只用於驗收只有單一主段的負 hits。makeQueue 供已驗證身份的私有伺服器使用。限制同時 2 次、排隊 4 次，逾時明示 BUSY。若底層共用可變狀態，先限制為 1 次。出隊再查權限，保留每分鐘限制。
-5. 本次只整合修復，保留原站點私有權限，不執行複測。包內的 character-test.mjs、verify.mjs 與合成資料供日後選用。未實測的項目請標示待驗，只有實際更新線上站點後才能標示已部署。
+## 合併方式
+
+1. 將 character.mjs 放在伺服器端。先合併現有實作，保留已上線的功能。reference/ 是 Python 參考碼，站點沿用原有 JavaScript 引擎，不啟動 Python 程序。附魔表和技能樹都從原站已鎖定的台服資料讀取。勿將遊戲資料、身分資料或金鑰傳到前端。
+2. 依工具名稱合併 tools.json 的 17 個唯讀介面，對齊輸入驗證、處理器和輸出。重點是 engine_info、get_enchants、create_character_build、prepare_build、calculate_build 和共用換裝邏輯。插件沿用原有站點綁定。合併 plugin-update.json 描述、版本、範例和 usage.md 使用規則，保留本站的權限設定。
+3. 僅於原站程式已接好相應功能時，才在 engine_info 的 character_features 回報 random_options（台服）和 later_points_for_earlier_skills。缺少資料或無法完成接線時，保留原站版本，明示缺項。不得把工具描述更新當作功能上線。
+
+## 一、無道具 ID 的隨機附魔
+
+從原站伺服器的台服原表建立兩份以效果代碼為鍵的對照表。labels 取自 AddRandomOptionNameTable.lua，templates 取自 EnchantName.lua。allowedFunctions、supplements 分別載入本包 allowed-functions.json 和 tw_random_options.json。全部為伺服器受信任輸入。使用原有的表格解析器，不執行文字或動態程式碼。
+
+~~~js
+import {createOptionAdapter, createSkillContext} from './character.mjs';
+const adapter = createOptionAdapter({labels, templates, allowedFunctions, supplements});
+~~~
+
+- 查詢時以已解析的裝備 ID 與台服資料呼叫 `adapter.describe({itemId, item, boxes}, {query, offset, limit})`。boxes 是該裝備全部原生 Lapine 來源（含 profile.rows）。合併 random_option_sources 到 get_enchants 的 result，保留原有固定附魔。enchant_search_url 放入 tw_check，僅作官方公告搜尋入口，沿用原站的官網優先及核實狀態。
+- 建立與換裝時，把部位的 random_options 另存為可序列化的 confirmed_options，保留原始記錄，不佔用 cards。替換整件裝備時，先清除該部位舊詞條。拒絕自訂 note、函數、公式和同時提供兩種欄位。以已驗證的裝備、部位、精煉及來源執行下列步驟。
+- 在實際計算、比較與最佳化時，對每份機體建立獨立效果上下文。只在裝備效果結算時套用一次。下方 applyNativeEffect 代表原站既有的函數分派器，請對接其實際介面。不可執行玩家傳入的字串，亦不可在通用裝備腳本與詞條欄重複加入同一筆。
+
+~~~js
+const rolls = adapter.prepare({itemId, boxes, refine, includeKro}, spec);
+for (const {name, args} of rolls.effects) applyNativeEffect(name, args);
+~~~
+
+- 回傳 confirmed_options[slot] = rolls.records。把 rolls.missing 的行號加入 unresolved_items，附上 rolls.warnings。空缺不推測，有缺項或未核實範圍時標記 partial。服飾石、卡片及固定附魔維持原辦法。欄位對照見 character.md。
+
+## 二、跨轉職技能點
+
+從角色職業的完整 Stage19 技能樹讀取 nodes、groups。把未獲裝備加成的 learned_skills 傳給 `createSkillContext(learned_skills, nodes, groups)`，由同一份上下文處理原版技能讀取及授予。不要把裝備授予技能當作已分配點數。
+
+取 `context.snapshot()` 的 point_groups 和 point_budget，替換逐階超額判斷。後期點數先供本階使用，剩餘可支付前期技能。任務技能免計。僅對 shortfall 大於零的階段報點數不足，保留前置及等級檢查。在摘要中附上 point_budget，詳細結果用 character_trace.point_groups 列出 funded_by。
+
+## 更新範圍
+
+依擁有者要求，本次不執行回歸測試或傷害自檢。完成接線後在原站依平台權限私下部署，更新原插件並刷新 MCP 工具清單。回報實際站點版本及是否已刷新，分開說明待驗狀態。若需要擁有者在原站完成發布，停在原站的私人草稿並告知。

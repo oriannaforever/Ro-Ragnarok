@@ -1,4 +1,4 @@
-# RO 裝備計算器 MCP · 0.6.0-alpha.2
+# RO 裝備計算器 MCP · 0.6.0-alpha.3
 
 私人開發版。非官方第三方整合，與 Gravity、遊戲營運商及上游作者無隸屬關係。模型結果僅供參考。擁有者提供的紀錄顯示 Sites 第 2 版已私人安裝。此倉庫維護 Python 參考實作，線上 JavaScript 版另行部署。詳見[驗收範圍](docs/sites.md)。
 

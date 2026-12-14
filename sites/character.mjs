@@ -78,8 +78,9 @@ export function resolveRolls(options, names, profile={}) {
     const entry=typeof raw==='string'?{text:raw}:raw;
     if (!entry || typeof entry!=='object' || Object.keys(entry).some(k=>!['code','text','value','box','source','line'].includes(k)))
       invalid('Invalid option record');
-    const source=entry.source??'player';
-    if (!['player','game_ui','replay'].includes(source) || (entry.box!==undefined && entry.box!==profile.key))
+    const source=Object.hasOwn(entry,'source')?entry.source:'player';
+    if (!['player','game_ui','replay'].includes(source) ||
+        (entry.box!==undefined && (typeof entry.box!=='string' || entry.box!==profile.key)))
       invalid('Invalid option source');
     let {code,value}=entry;
     if (entry.text!==undefined) {
@@ -102,7 +103,7 @@ export function resolveRolls(options, names, profile={}) {
       invalid('Invalid option code or value');
     const possible=rows.filter(r=>r.option_code===code);
     const unique=new Set(possible.map(r=>Number(r.group)));
-    const line=entry.line??(options.length===1 && unique.size===1?[...unique][0]:index+1);
+    const line=Object.hasOwn(entry,'line')?entry.line:(options.length===1 && unique.size===1?[...unique][0]:index+1);
     if (!Number.isSafeInteger(line)||line<1||line>5||seen.has(line)) invalid('Invalid option line');
     if (rows.length && !possible.some(r=>Number(r.group)===line && (r.value_choices?.length?
       r.value_choices.includes(value):value>=r.min_value&&value<=r.max_value))) invalid('Option outside table');
@@ -113,6 +114,67 @@ export function resolveRolls(options, names, profile={}) {
   }
   if (!records.length) invalid('Missing random option values');
   return {records,missing:(profile.required??[]).filter(i=>!seen.has(i)),range_known:rows.length>0};
+}
+
+// Construct once using only the site's pinned TW name and effect tables.
+// A server function and numeric arguments are the only output for the engine.
+export function createOptionAdapter({labels, templates, allowedFunctions, supplements}) {
+  const allowed=new Set(allowedFunctions), names=Object.create(null), calls=new Map();
+  for (const [code,label] of Object.entries(labels)) {
+    const match=/^([A-Za-z_]+)\(((?:[0-9]+,\s*)*)%d(0?)\)$/.exec((templates[code]??'').trim());
+    if (!match || !allowed.has(match[1]) || typeof label!=='string' || label.split('%d').length!==2) continue;
+    const args=match[2].split(',').slice(0,-1).map(Number);
+    if (!args.every(Number.isSafeInteger)) continue;
+    names[code]=label;
+    calls.set(code,{name:match[1],args,factor:match[3]?10:1});
+  }
+  if (!calls.size) invalid('Missing pinned TW option tables');
+
+  // itemId, item and boxes are resolved by the host after verifying the slot.
+  function describe({itemId,item,boxes},{query='',offset=0,limit=5}={}) {
+    const q=compact(query), start=Math.max(0,offset), size=Math.max(1,Math.min(100,limit));
+    const sources=optionProfiles(itemId,boxes,supplements).map(profile=>{
+      const {rows,key,source_item_id,source_name,need_refine_min,need_refine_max,origin,required}=profile;
+      const results=[];
+      for (const row of rows) {
+        const code=row.option_code, label=names[code]??row.display_preview??code;
+        if (!compact(label+code+(aliases[code]??[]).join(' ')).includes(q)) continue;
+        results.push({line:Number(row.group),code,label:label.replaceAll('%%','%').replace('%d','N'),
+          min:row.min_value,max:row.max_value,choices:row.value_choices??[],supported:calls.has(code)});
+      }
+      return {key,source_item_id,source_name,need_refine_min,need_refine_max,origin,required,
+        profile_available:rows.length>0,total:results.length,options:results.slice(start,start+size)};
+    });
+    return {random_option_sources:sources,enchant_search_url:enchantSearchURL(item)};
+  }
+
+  function prepare({itemId,boxes,refine=0,includeKro=false},spec) {
+    if (Object.hasOwn(spec,'random_options') && Object.hasOwn(spec,'confirmed_options'))
+      invalid('Duplicate random option fields');
+    const options=Object.hasOwn(spec,'random_options')?spec.random_options:spec.confirmed_options;
+    if (options===undefined) return {records:[],missing:[],effects:[],warnings:[]};
+    if (includeKro || !Number.isSafeInteger(itemId) || itemId<1 || !Number.isSafeInteger(refine) || refine<0)
+      invalid('Random options require equipped TW gear');
+    if (!Array.isArray(options)||!options.length||options.length>5) invalid('Invalid random options');
+    const profiles=optionProfiles(itemId,boxes,supplements);
+    const keys=new Set(options.filter(e=>e?.box!==undefined).map(e=>e.box));
+    if (keys.size>1 || (!keys.size && profiles.length>1)) invalid('Select one source from get_enchants');
+    const profile=keys.size?profiles.find(p=>keys.has(p.key)):profiles[0]??{};
+    if (!profile) invalid('Unknown random option source');
+    if (refine<(profile.need_refine_min??0) || refine>(profile.need_refine_max??Infinity))
+      invalid('Refine outside option source limits');
+    const rolls=resolveRolls(options,names,profile);
+    const effects=rolls.records.map(row=>{
+      const fn=calls.get(row.code);
+      row.display=names[row.code].replaceAll('%%','%').replace('%d',String(row.value)).trim();
+      return {name:fn.name,args:[...fn.args,row.value*fn.factor]};
+    });
+    const warnings=[];
+    if (!rolls.range_known) warnings.push('裝備適用性與詞條範圍未核實。');
+    if (rolls.missing.length) warnings.push('未計入未知的隨機詞條，行號 '+rolls.missing.join('、')+'。');
+    return {...rolls,effects,warnings};
+  }
+  return Object.freeze({describe,prepare});
 }
 
 export function createSkillContext(learned, nodes, groups=[]) {
