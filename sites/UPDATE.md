@@ -34,6 +34,12 @@ for (const {name, args} of rolls.effects) applyNativeEffect(name, args);
 
 取 `context.snapshot()` 的 point_groups 和 point_budget，替換逐階超額判斷。後期點數先供本階使用，剩餘可支付前期技能。任務技能免計。僅對 shortfall 大於零的階段報點數不足，保留前置及等級檢查。在摘要中附上 point_budget，詳細結果用 character_trace.point_groups 列出 funded_by。
 
+## 三、通用計算規範 V2.0
+
+將 calculation-standard-instructions.mjs 作為原站伺服器端模組。合併其 calculationStandardInstructions 到現有 MCP initialize 的 instructions（SDK Server 選項 instructions，或平台等效欄位），保留現有權限與安全說明，並同步 usage.md 的調用規則及 calculation-standard-v2.md 全文至插件。不要新增角色、裝備、技能、素質、目標或門檻預設，不改傷害引擎、原工具參數或工具清單。若平台不支援 initialize instructions，須在插件調用指引完整綁定上述規則並明示限制。
+
+僅在規範確實接線後，正常 engine_info（verify=false）回傳 calculation_standard_version: "2.0"；verify=true 的自測回執保持原格式。此欄僅證明規範配置版本，不代表每次結果都已合法或精算驗證。保留既有站點及插件 ID，不替換完整站點程式。更新後以新對話確認普通 engine_info 標記和實際調用指引，另由維護者確認完整機體、不同職業、套裝非強制及未達施法條件候選的處理。不以任何個人構築預設作為全域規範。
+
 ## 更新範圍
 
 依擁有者要求，本次不執行回歸測試或傷害自檢。完成接線後在原站依平台權限私下部署，更新原插件並刷新 MCP 工具清單。回報實際站點版本及是否已刷新，分開說明待驗狀態。若需要擁有者在原站完成發布，停在原站的私人草稿並告知。

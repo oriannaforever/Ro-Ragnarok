@@ -4,6 +4,7 @@ import Ajv from 'ajv';
 import {Server} from '@modelcontextprotocol/sdk/server/index.js';
 import {CallToolRequestSchema, ListToolsRequestSchema, McpError, ErrorCode} from '@modelcontextprotocol/sdk/types.js';
 import {tools, invoke} from './bridge.mjs';
+import {calculationStandardInstructions, calculationStandardVersion} from './calculation-standard-instructions.mjs';
 
 const ajv = new Ajv({strict: false, ownProperties: true});
 const validators = new Map(tools.map(tool => [
@@ -14,7 +15,7 @@ export function createRoServer({isOwner,enableGnjoy=false,enableRagnaPlace=false
   if (typeof isOwner !== 'function') throw new TypeError('A verified owner session is required');
   const server = new Server(
     {name: 'ro-equipment-calculator', version: '0.6.0-alpha.3'},
-    {capabilities: {tools: {}}},
+    {capabilities: {tools: {}}, instructions: calculationStandardInstructions},
   );
 
   const exposed = tools.map(tool => {
@@ -45,6 +46,7 @@ export function createRoServer({isOwner,enableGnjoy=false,enableRagnaPlace=false
     }
     try {
       const result = await invoke(name, args, {enableGnjoy,enableRagnaPlace,reauthorize:requireOwner});
+      if (name === 'engine_info' && args.verify !== true) result.calculation_standard_version = calculationStandardVersion;
       return {structuredContent: result, content: [{type: 'text', text: JSON.stringify(result)}]};
     } catch (error) {
       if (error instanceof McpError) throw error;

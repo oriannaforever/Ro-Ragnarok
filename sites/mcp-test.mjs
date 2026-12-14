@@ -23,6 +23,8 @@ try {
   await assert.rejects(client.listTools(), /Owner access/);
   await assert.rejects(run('get_item',{item_id:600030, owner:true}), /Owner access/);
   allowed = true;
+  assert.match(client.getInstructions() ?? '', /通用规范 V2\.0/);
+  assert.equal((await run('engine_info')).calculation_standard_version,'2.0');
   const {tools} = await client.listTools();
   assert.equal(tools.length, 17);
   assert(tools.every(t => t.annotations.readOnlyHint && !t.annotations.openWorldHint));

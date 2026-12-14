@@ -4,6 +4,8 @@
 
 ## 使用
 
+構築、傷害計算與換裝比較採用 [RO 台服装备构筑与伤害计算通用规范 V2.0](plugin/skills/equipment/references/calculation-standard-v2.md)。規範只約束方法，不固定任何玩家機體、套裝或門檻。MCP 初始化說明和插件調用規則綁定此版本；正常 engine_info 的 calculation_standard_version 僅表示規範配置，不代表計算已驗證。現有獨立部署的 Sites 需依 [UPDATE.md](sites/UPDATE.md) 同步後才生效。
+
 完整機體可傳 learned_skills、buffs、combat_state。後期技能點可補前期技能。沒有道具 ID 的隨機附魔用裝備的 random_options 傳入原文和數值。搜尋跨轉職技能時指定 job_id 和 learned=true。實際施放效果及裝備授予等級分開顯示。請先查看 calculation_status，再解讀傷害。詳見[完整機體與追蹤欄位](docs/character.md)。
 
 直接查詢道具、技能或魔物 ID。要比較兩套裝備，請提供一套完整機體與一份差異。預設以台服資料加上鎖定版 USER 修訂計算。選用 include_kro 才會混入韓服資料。缺值時先確認，無法計算與零傷害分開處理。
