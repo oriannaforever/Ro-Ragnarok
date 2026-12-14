@@ -41,19 +41,35 @@ def main(report):
         gate = json.loads((report / f"{case}-live.json").read_text())
         if not gate["passed"] or gate["checks"]["live_mcp"]["commit"] != test["commit"]:
             raise RuntimeError("Missing live parity")
+    if Path(".private/character-regression.json").is_file():
+        regression = json.loads((report / "character.json").read_text())
+        if not regression.get("passed") or regression.get("adapter") != version:
+            raise RuntimeError("Missing private character smoke test")
     container = output("docker", "compose", "ps", "-q", "calculator")
     image = output("docker", "inspect", "--format={{.Image}}", container)
     # Read the image's application directory via Docker, without changing the runtime UID.
     raw = subprocess.check_output(["docker", "cp", container + ":/app/.", "-"])
     with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
-        files = {
-            Path(m.name).name: hashlib.sha256(archive.extractfile(m).read()).hexdigest()
-            for m in archive
-            if m.isfile()
-        }
-    if not {"requirements.lock", "requirements.txt", "server.py", "engine.py"} <= files.keys():
+        files = {}
+        for member in archive:
+            entry = Path(member.name)
+            if entry.is_absolute() or ".." in entry.parts:
+                raise RuntimeError("Unexpected path in application archive")
+            if member.isdir():
+                continue
+            if not member.isfile() or entry in files:
+                raise RuntimeError("Duplicate or non-regular application file")
+            files[entry] = hashlib.sha256(archive.extractfile(member).read()).hexdigest()
+    required = {
+        Path(name)
+        for name in (
+            "requirements.lock", "requirements.txt", "server.py", "engine.py", "character_state.py",
+            "fixtures/physical.json", "fixtures/magic.json", "fixtures/verification.json",
+        )
+    }
+    if not required <= files.keys():
         raise RuntimeError("Missing application files")
-    if not files or any(digest(Path(f)) != h for f, h in files.items()):
+    if any(not f.is_file() or digest(f) != h for f, h in files.items()):
         raise RuntimeError("Container differs from the checked-out files")
     meta = {
         "version": version,
