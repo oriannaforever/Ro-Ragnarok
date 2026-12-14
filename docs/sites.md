@@ -34,7 +34,7 @@ node sites/reference.mjs | diff -u fixtures/verification.json -
 python sites/package.py
 ```
 
-**RO-Sites-Character-0.6.0-alpha.2.zip** 用於本次完整機體更新。按 [UPDATE.md](../sites/UPDATE.md) 整合伺服器端 JavaScript 輔助函式，分開保存私人回歸樣本。原站點尚未安裝此版。
+**RO-Sites-Character-0.6.0-alpha.2-options.zip** 包含完整機體、跨階技能點與無道具 ID 隨機附魔的更新。可用 `python sites/package.py --update-only` 單獨打包。按 [UPDATE.md](../sites/UPDATE.md) 整合伺服器端 JavaScript 輔助函式，分開保存私人回歸樣本。雲環境網路設定的發布不會更新站點程式碼。
 
 **RO-Sites-P0.zip** 適用於已存在的 JavaScript 站點。附帶 [P0.md](../sites/P0.md)、校驗程式、模擬網頁測試、三份合成輸入及參考摘要。保留既有部署，使用站點真實分派程式執行核對。若修改線上程式，需先驗證私有預覽和回滾點，再由擁有者確認費用及存取範圍、私下更新。
 

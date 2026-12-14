@@ -2,7 +2,120 @@
 // skill-tree rows, item records and computed segments from the current request.
 const invalid = message => { throw new TypeError(message); };
 
-export function createSkillContext(learned, nodes) {
+// Trusted groups and nodes come from Stage19. Reserve the latest skills first.
+export function allocateSkillPoints(learned, nodes, groups) {
+  const rows = groups.map(g => ({
+    group:g.index, native_cap:g.max_points, used:0, remaining:g.max_points, funded_by:[]
+  }));
+  const pools=new Map(rows.map(r=>[r.group,r]));
+  for (const node of new Map(nodes.filter(n=>n.skill_id).map(n=>[n.skill_id,n])).values()) {
+    const cost=learned[node.skill_id] ?? 0;
+    if (cost && !node.quest_skill) {
+      const pool=pools.get(node.region??0);
+      if (!pool) invalid('Missing skill group');
+      pool.used+=cost;
+    }
+  }
+  for (let i=rows.length-1;i>=0;i--) {
+    const row=rows[i];
+    row.shortfall=row.used;
+    for (const pool of rows.slice(i)) {
+      const paid=Math.min(row.shortfall,pool.remaining);
+      if (paid) row.funded_by.push({group:pool.group,points:paid});
+      row.shortfall-=paid;
+      pool.remaining-=paid;
+    }
+  }
+  return rows;
+}
+
+// Pass only the item record from the server's TW database, never a user query.
+export function enchantSearchURL(item) {
+  const name=item?.base_name||item?.name;
+  if (!name) return null;
+  const url=new URL('https://www.google.com/search');
+  url.searchParams.set('q',name+' 附魔 site:ro.gnjoy.com.tw');
+  return url.href;
+}
+
+export function optionProfiles(itemId, boxes, supplements) {
+  const profiles=boxes.map(({profile,...box})=>({
+    ...box,rows:profile?.rows??[],required:[],
+    origin:profile?.rows?.length?'lapine_random_options.json':null
+  }));
+  for (const table of supplements) {
+    const source=table.targets[itemId];
+    if (!source) continue;
+    let profile=profiles.find(p=>p.source_item_id===source);
+    if (!profile) {
+      profile={key:null,source_item_id:source};
+      profiles.push(profile);
+    }
+    if (!profile.rows?.length)
+      Object.assign(profile,{rows:table.rows,required:table.required,origin:table.source});
+  }
+  return profiles;
+}
+
+// Supply the pinned server-side option name map and the selected source's rows.
+// Only structured numeric values are returned. Never execute the submitted text.
+const compact = s => s.normalize('NFKC').toLowerCase().replace(/\s+|\^[a-f0-9]{6}/gu,'')
+  .replace(/[。.]$/u,'').replaceAll('−','-').replaceAll('攻击后延迟','攻擊後延遲')
+  .replaceAll('攻击速度增加','攻擊速度增加').replaceAll('变咏','變詠')
+  .replaceAll('变动咏唱','變動詠唱').replaceAll('技能后延迟','技能後延遲')
+  .replace(/治[癒愈]量/gu,'治療量').replace(/型(?:\(玩家除外\))?怪/gu,'型魔物')
+  .replaceAll('無形型','無型').replaceAll('無形魔物','無型魔物')
+  .replaceAll('龍族型','龍族').replaceAll('龍族怪','龍族魔物');
+const aliases={
+  VAR_PLUSASPDPERCENT:['攻擊後延遲-%d%%','攻速+%d%%','ASPD+%d%%'],
+  DEC_SPELL_CAST_TIME:['變詠-%d%%'],VAR_MAXHPAMOUNT:['MaxHP+%d'],VAR_MAXSPAMOUNT:['MaxSP+%d']
+};
+export function resolveRolls(options, names, profile={}) {
+  if (!Array.isArray(options)||!options.length||options.length>5) invalid('Invalid random options');
+  const rows=profile.rows??[], seen=new Set(), records=[];
+  for (const [index,raw] of options.entries()) {
+    if (raw===null) continue;
+    const entry=typeof raw==='string'?{text:raw}:raw;
+    if (!entry || typeof entry!=='object' || Object.keys(entry).some(k=>!['code','text','value','box','source','line'].includes(k)))
+      invalid('Invalid option record');
+    const source=entry.source??'player';
+    if (!['player','game_ui','replay'].includes(source) || (entry.box!==undefined && entry.box!==profile.key))
+      invalid('Invalid option source');
+    let {code,value}=entry;
+    if (entry.text!==undefined) {
+      if (typeof entry.text!=='string' || entry.text.length>160 || code!==undefined || value!==undefined)
+        invalid('Invalid option text');
+      const text=compact(entry.text), matches=new Map();
+      for (const [key,label] of Object.entries(names)) {
+        for (const template of [label,...(aliases[key]??[])]) {
+          const tokens=compact(template.replaceAll('%%','%')).split('%d');
+          if (tokens.length!==2) continue;
+          const [a,b]=tokens, part=text.slice(a.length,text.length-b.length);
+          if (text.startsWith(a)&&text.endsWith(b)&&/^[1-9]\d{0,5}$/.test(part))
+            matches.set(key,Number(part));
+        }
+      }
+      if (matches.size!==1) invalid('Ambiguous or unsupported option');
+      [code,value]=matches.entries().next().value;
+    }
+    if (typeof code!=='string'||!Object.hasOwn(names,code)||!Number.isSafeInteger(value)||value<1||value>999999)
+      invalid('Invalid option code or value');
+    const possible=rows.filter(r=>r.option_code===code);
+    const unique=new Set(possible.map(r=>Number(r.group)));
+    const line=entry.line??(options.length===1 && unique.size===1?[...unique][0]:index+1);
+    if (!Number.isSafeInteger(line)||line<1||line>5||seen.has(line)) invalid('Invalid option line');
+    if (rows.length && !possible.some(r=>Number(r.group)===line && (r.value_choices?.length?
+      r.value_choices.includes(value):value>=r.min_value&&value<=r.max_value))) invalid('Option outside table');
+    if (!rows.length && (names[code].includes('%%') || code==='VAR_PLUSASPD') && value>100)
+      invalid('Unverified option exceeds limit');
+    seen.add(line);
+    records.push({line,code,value,source,box:profile.key??null,range_source:profile.origin??profile.source??null});
+  }
+  if (!records.length) invalid('Missing random option values');
+  return {records,missing:(profile.required??[]).filter(i=>!seen.has(i)),range_known:rows.length>0};
+}
+
+export function createSkillContext(learned, nodes, groups=[]) {
   if (!learned || typeof learned !== 'object' || Array.isArray(learned) ||
       Object.keys(learned).length > 512) invalid('Invalid learned_skills');
   const ids = new Map(nodes.filter(n => n.skill_id).map(n => [String(n.skill_id), n]));
@@ -20,6 +133,8 @@ export function createSkillContext(learned, nodes) {
       if ((levels.get(parent) ?? 0) < req.level) missing.push({id,requires:parent??req.code,level:req.level});
     }
   }
+  const pointGroups=groups.length?allocateSkillPoints(learned,nodes,groups):[];
+  for (const row of pointGroups) if (row.shortfall) missing.push({group:row.group,shortfall:row.shortfall});
   const learnedCopy = new Map(levels);
   const read = id => levels.get(Number(id)) ?? 0;
   return {
@@ -31,6 +146,12 @@ export function createSkillContext(learned, nodes) {
     use(id) { if (!Number.isSafeInteger(id) || id <= 0) invalid('Invalid active skill'); used.add(id); },
     active: id => used.has(id),
     snapshot: () => ({
+      point_groups:structuredClone(pointGroups),
+      ...(pointGroups.length ? {point_budget:{
+        used:pointGroups.reduce((sum,row)=>sum+row.used,0),
+        total:pointGroups.reduce((sum,row)=>sum+row.native_cap,0),
+        shortfall:pointGroups.reduce((sum,row)=>sum+row.shortfall,0)
+      }} : {}),
       learned_skills: Object.fromEntries(learnedCopy),
       effective_skill_levels: Object.fromEntries(levels),
       used_skills: Object.fromEntries([...used].map(id => [id,true]))

@@ -12,6 +12,14 @@ sys.path.insert(0, str(ROOT))
 import integrity
 
 
+def site_tools():
+    return [
+        t
+        for t in json.loads((ROOT / "docs/tools.json").read_text(encoding="utf-8"))
+        if not t["name"].startswith("landgris_")
+    ]
+
+
 def build():
     integrity.verify()
     files = [
@@ -36,11 +44,7 @@ def build():
     digest = hashlib.sha256(
         b"".join(k.encode() + b"\0" + bytes.fromhex(h) for k, h in hashes.items())
     ).hexdigest()
-    tools = [
-        t
-        for t in json.loads((ROOT / "docs/tools.json").read_text())
-        if not t["name"].startswith("landgris_")
-    ]
+    tools = site_tools()
     names = {t["name"] for t in tools}
     # Copy only the original static functions, without the HTTP registration decorators.
     functions = []
@@ -64,6 +68,8 @@ def build():
             "analysis_tools.py",
             "validation.py",
             "character_state.py",
+            "random_options.py",
+            "tw_random_options.json",
             "engine.py",
             "build_tools.py",
             "parity.py",
@@ -107,23 +113,44 @@ def build():
         for name in ["physical", "magic", "replacement", "verification"]:
             path = f"fixtures/{name}.json"
             z.write(ROOT / path, path)
-    update = target.with_name("RO-Sites-Character-0.6.0-alpha.2.zip")
-    with ZipFile(update, "w", compression=ZIP_DEFLATED) as z:
-        for name in ["UPDATE.md", "character.mjs", "character-test.mjs", "verify.mjs"]:
-            z.write(ROOT / "sites" / name, name)
-        z.write(ROOT / "docs/character.md","character.md")
-        z.writestr("tools.json", json.dumps(tools,ensure_ascii=False))
-        for name in ["character_state.py","engine.py","validation.py","build_tools.py","server.py","analysis_tools.py","tests/test_character.py"]:
-            z.write(ROOT / name, "reference/"+name)
-        for name in ["physical", "magic", "replacement", "verification"]:
-            path = f"fixtures/{name}.json"
-            z.write(ROOT / path,path)
-        for name in ["LICENSE","THIRD_PARTY_NOTICES.md"]:
-            z.write(ROOT / name,name)
-    print(update)
+    print(package_update())
     print(target, digest)
     print(patch)
 
 
+def package_update():
+    """Package only site integration files, without bundling upstream or player data."""
+    update = ROOT / "dist/RO-Sites-Character-0.6.0-alpha.2-options.zip"
+    update.parent.mkdir(exist_ok=True)
+    with ZipFile(update, "w", compression=ZIP_DEFLATED) as z:
+        for name in ["UPDATE.md", "character.mjs", "character-test.mjs", "verify.mjs"]:
+            z.write(ROOT / "sites" / name, name)
+        z.write(ROOT / "docs/character.md", "character.md")
+        z.write(ROOT / "plugin/skills/equipment/SKILL.md", "usage.md")
+        z.writestr("tools.json", json.dumps(site_tools(), ensure_ascii=False))
+        z.write(ROOT / "tw_random_options.json", "tw_random_options.json")
+        for name in [
+            "character_state.py",
+            "random_options.py",
+            "tw_random_options.json",
+            "engine.py",
+            "validation.py",
+            "build_tools.py",
+            "server.py",
+            "analysis_tools.py",
+            "tests/test_character.py",
+        ]:
+            z.write(ROOT / name, "reference/" + name)
+        for name in ["physical", "magic", "replacement", "verification"]:
+            path = f"fixtures/{name}.json"
+            z.write(ROOT / path, path)
+        for name in ["LICENSE", "THIRD_PARTY_NOTICES.md"]:
+            z.write(ROOT / name, name)
+    return update
+
+
 if __name__ == "__main__":
-    build()
+    if sys.argv[1:] == ["--update-only"]:
+        print(package_update())
+    else:
+        build()

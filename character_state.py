@@ -6,11 +6,11 @@ reader. Nothing in the public build can supply Lua or an expression.
 
 import copy
 import re
-from collections import Counter
 from dataclasses import replace
 from functools import lru_cache
 from types import FunctionType
 
+import random_options
 import validation
 
 FIELDS = {
@@ -55,6 +55,35 @@ def tree(job, mode):
     return nodes, raw["groups"]
 
 
+def skill_budget(core, nodes, groups, levels):
+    """Reserve later-stage skills first. Only spare later points may flow back."""
+    by_code = {node["code"]: levels.get(key, 0) for key, node in nodes.items()}
+    usage = core._stage19_skill_region_used(by_code, list(nodes.values()))
+    rows = [
+        {
+            "group": group["index"],
+            "used": usage.get(group["index"], 0),
+            "native_cap": group["max_points"],
+            "remaining": group["max_points"],
+            "funded_by": [],
+        }
+        for group in groups
+    ]
+    for index in reversed(range(len(rows))):
+        row = rows[index]
+        needed = row["used"]
+        for source in rows[index:]:
+            paid = min(needed, source["remaining"])
+            if paid:
+                row["funded_by"].append({"group": source["group"], "points": paid})
+                source["remaining"] -= paid
+                needed -= paid
+            if not needed:
+                break
+        row["shortfall"] = needed
+    return rows
+
+
 def skill_check(core, rt, build, mode):
     levels = build["learned_skills"]
     if not isinstance(levels, dict) or len(levels) > 512 or "JOB" not in build:
@@ -62,7 +91,6 @@ def skill_check(core, rt, build, mode):
     job = core._character_build_resolve_job_id(build["JOB"], rt.data.job_dict)
     nodes, groups = tree(job, mode)
     by_code = sources(mode)[2]
-    points = Counter()
     notes = []
     for key, level in levels.items():
         if key not in nodes:
@@ -73,19 +101,17 @@ def skill_check(core, rt, build, mode):
             raise ValueError(f"Skill {key} exceeds job tree maximum {node['max_level']}")
         if not level:
             continue
-        if not node["quest_skill"]:
-            points[node["region"]] += level
         for req in node["requires"]:
             parent = by_code.get(req["code"])
             if levels.get(str(parent), 0) < req["level"]:
                 notes.append(
                     f"Skill {key} requires {parent or req['code']} Lv{req['level']}. No automatic allocation."
                 )
-    for group in groups:
-        used = points[group["index"]]
-        if group["max_points"] and used > group["max_points"]:
+    for row in skill_budget(core, nodes, groups, levels):
+        if row["shortfall"]:
             notes.append(
-                f"Skill points exceed native group {group['index']} cap ({used}/{group['max_points']})."
+                f"Skill points exceed available budget for group {row['group']} by {row['shortfall']}. "
+                "Earlier points cannot pay for later skills."
             )
     return notes
 
@@ -163,37 +189,8 @@ def validate(core, rt, build, mode):
     if "learned_skills" in build:
         notes.extend(skill_check(core, rt, build, mode))
     if "confirmed_options" in build:
-        if mode:
-            raise ValueError("Confirmed random options require TW mode")
-        confirmed = build["confirmed_options"]
-        validation.only(confirmed, set(engine.load_engine(mode)[2]), "confirmed_options")
-        for slot, entries in confirmed.items():
-            field = slot + "_equip"
-            if not build.get(field) or not isinstance(entries, list) or not 1 <= len(entries) <= 2:
-                raise ValueError(f"{slot}: supply an equipped item and one or two observed options")
-            item = build.get("item_ids", {}).get(field, validation.item_index(mode)[build[field]][0])
-            if slot in build.get("unresolved_enchants", {}):
-                raise ValueError(f"{slot}: resolve missing enchantments before applying confirmed options")
-            seen = set()
-            for entry in entries:
-                validation.only(entry, {"source", "code", "value", "box"}, "confirmed option")
-                if entry.get("source") not in ("game_ui", "replay") or not isinstance(entry.get("code"), str):
-                    raise ValueError("Supply a confirmed game_ui or replay record")
-                code = entry["code"]
-                if code not in option_codes() or code in seen:
-                    raise ValueError("Duplicate or unsupported random option")
-                seen.add(code)
-                validation.number("option value", entry.get("value"), 1)
-                if entry["value"] > 100:
-                    raise ValueError("Option value exceeds adapter limit")
-                box = next(
-                    (b for b in option_boxes(item, mode) if b["key"] == entry.get("box")),
-                    None,
-                )
-                refine = build.get(slot, build.get(slot + "_refine", 0))
-                if not box or not box["need_refine_min"] <= refine <= box["need_refine_max"]:
-                    raise ValueError(f"{slot}: unsupported random option source or refine")
-            notes.append(f"{slot}: user-confirmed random options. Roll legality unverified.")
+        _, _, option_notes = random_options.resolve(core, rt, engine.load_engine(mode)[2], build)
+        notes.extend(option_notes)
     state = build.get("combat_state", {})
     validate_state(state)
     buff = build.get("buff", "")
@@ -438,12 +435,9 @@ def run(core, rt, slots, build, overrides):
     )
     facade.__kwdefaults__ = fn.__kwdefaults__
     clean = {k: v for k, v in build.items() if k not in FIELDS}
-    for slot, entries in build.get("confirmed_options", {}).items():
-        # Match the desktop Lapine note path. Only integer enum IDs and values
-        # previously checked against the pinned table are emitted.
-        clean[slot + "_note"] = "\n".join(
-            f"AddExtParam(1, {option_codes()[e['code']]}, {e['value']})" for e in entries
-        )
+    options, absent, _ = random_options.resolve(core, rt, slots, build)
+    for slot, entries in options.items():
+        clean[slot + "_note"] = random_options.render(core, entries)
     result = facade(
         copy.deepcopy(clean),
         runtime=replace(rt, data=data),
@@ -457,6 +451,8 @@ def run(core, rt, slots, build, overrides):
         contexts[0],
         {
             "items": identity,
+            "confirmed_options": options,
+            "absent_options": absent,
             "buffs": buffs,
             "supplements": extras,
             "unsupported": unsupported,
@@ -521,7 +517,7 @@ def trace(core, rt, build, native, effects, context, details, available):
     levels = build.get("learned_skills", {})
     used = {str(k): v for k, v in context.used_skill_levels.items()}
     details["used_skills"] = used
-    details["confirmed_options"] = copy.deepcopy(build.get("confirmed_options", {}))
+    details.setdefault("confirmed_options", {})
     for slot in details["confirmed_options"]:
         native["build"][slot + "_note"] = ""
     details["weapon"] = {
@@ -555,9 +551,9 @@ def trace(core, rt, build, native, effects, context, details, available):
         if "reason" in row:
             unsupported.append(f"{name}: {row['reason']}")
     skills = {}
-    nodes = {}
+    nodes, groups = {}, []
     if "learned_skills" in build:
-        nodes, _ = tree(native["stat_summary"]["JOB"], rt.include_kro)
+        nodes, groups = tree(native["stat_summary"]["JOB"], rt.include_kro)
     for key in sorted(levels.keys() | enabled.keys(), key=int):
         node = nodes.get(key, {})
         code = node.get("code", "")
@@ -589,14 +585,14 @@ def trace(core, rt, build, native, effects, context, details, available):
             if row and row["raised_by_grant"] and row["effective"] == int(level):
                 row.setdefault("matching_grant_sources", []).append(field)
     details["skills"] = skills
-    details["point_groups"] = []
-    if nodes:
-        values = {node["code"]: levels.get(key, 0) for key, node in nodes.items()}
-        used_by_group = core._stage19_skill_region_used(values, list(nodes.values()))
-        details["point_groups"] = [
-            {"group": g["index"], "used": used_by_group.get(g["index"], 0), "native_cap": g["max_points"]}
-            for g in tree(native["stat_summary"]["JOB"], rt.include_kro)[1]
-        ]
+    rows = skill_budget(core, nodes, groups, levels) if nodes else []
+    details["point_groups"] = rows
+    if rows:
+        details["point_budget"] = {
+            "used": sum(row["used"] for row in rows),
+            "total": sum(row["native_cap"] for row in rows),
+            "shortfall": sum(row["shortfall"] for row in rows),
+        }
     details["effective_skill_levels"] = enabled
     details["skill_readers"] = ["GetSkillLevel", "GSklv"]
     if available:
@@ -617,6 +613,8 @@ def trace(core, rt, build, native, effects, context, details, available):
         for k, labels in build.get("unresolved_enchants", {}).items()
         for label in labels
     ]
+    for slot, lines in details.pop("absent_options", {}).items():
+        unresolved.extend({"slot": slot, "line": line, "reason": "Unknown random option"} for line in lines)
     for field, row in details["items"].items():
         if (
             not row["script_source"]
@@ -643,40 +641,6 @@ def trace(core, rt, build, native, effects, context, details, available):
         unresolved_items=unresolved,
         character_trace=details,
     )
-
-
-@lru_cache(maxsize=1)
-def option_codes():
-    from engine import UPSTREAM
-
-    text = (UPSTREAM / "data" / "enumvar.lua").read_text(encoding="utf-8-sig")
-    return {
-        code: int(effect)
-        for code, effect in re.findall(r"\b(VAR_PLUSASPD(?:PERCENT)?)\s*=\s*\{\s*\d+,\s*(\d+)\s*\}", text)
-    }
-
-
-@lru_cache(maxsize=128)
-def option_boxes(item_id, mode):
-    import engine
-
-    with engine.LOCK:
-        core, rt, _ = engine.load_engine(mode)
-        info = core.get_stage13_lapine_item(rt.data_dir, rt.data.parsed_items, item_id, show_all=True)
-        return [
-            {
-                k: b[k]
-                for k in (
-                    "key",
-                    "source_item_id",
-                    "source_name",
-                    "need_refine_min",
-                    "need_refine_max",
-                )
-            }
-            | {"profile_available": bool((b.get("profile") or {}).get("rows"))}
-            for b in info["boxes"]
-        ]
 
 
 def learnable(job, mode, query, limit):

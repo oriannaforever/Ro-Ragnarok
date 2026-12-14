@@ -7,6 +7,8 @@
 !analysis_tools.py
 !build_tools.py
 !character_state.py
+!random_options.py
+!tw_random_options.json
 !engine.py
 !gateway.py
 !integrity.py

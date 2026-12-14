@@ -98,11 +98,21 @@ def get_enchants(
     offset: int = 0,
     limit: int = 5,
 ) -> dict[str, Any]:
-    """Get socket enchant entries and native random option sources. Missing probability data cannot identify a roll. Use slot_id and query for smaller pages."""
+    """Get socket enchant entries and paged random option ranges. For TW use tw_check.enchant_search_url to find official notices. A range does not identify the actual roll."""
     table = engine.enchant(item_id, include_kro)
-    boxes = engine.state.option_boxes(item_id, include_kro)
-    if not table and not boxes:
-        return lookup(include_kro, None, equipment=True)
+    if include_kro:
+        with engine.LOCK:
+            core, rt, _ = engine.load_engine(True)
+            data = core.get_stage13_lapine_item(rt.data_dir, rt.data.parsed_items, item_id, show_all=True)
+            boxes = [
+                {k: v for k, v in b.items() if k != "profile"}
+                | {"profile_available": bool((b.get("profile") or {}).get("rows"))}
+                for b in data["boxes"]
+            ]
+        search = None
+    else:
+        boxes, search = engine.state.random_options.describe(item_id, query, offset, limit)
+    found = bool(table or boxes)
     table = table or {"item_id": item_id, "slots": []}
     slots = []
     for slot in table["slots"]:
@@ -118,11 +128,14 @@ def get_enchants(
                 "entries": rows[start : start + max(1, min(limit, 100))],
             }
         )
-    return lookup(
+    reply = lookup(
         include_kro,
-        {**table, "slots": slots, "random_option_sources": boxes},
+        {**table, "slots": slots, "random_option_sources": boxes} if found else None,
         equipment=True,
     )
+    if search:
+        reply["tw_check"]["enchant_search_url"] = search
+    return reply
 
 
 @worker.register(mcp, READ)
@@ -312,7 +325,7 @@ def create_character_build(
     buffs: list[dict[str, Any]] | None = None,
     combat_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. Optional learned_skills maps numeric skill ID strings to levels. Use buffs [{id or name, level}] instead of buff_ids for explicit levels. combat_state accepts ap, no_death_bonus, rescue_angel, use_client_supplements. Only supply confirmed_options with actual game_ui/replay evidence. Unconfirmed slot effects go in unresolved_enchants. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets."""
+    """Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. Optional learned_skills maps numeric skill ID strings to levels. Use buffs [{id or name, level}] instead of buff_ids for explicit levels. combat_state accepts ap, no_death_bonus, rescue_angel, use_client_supplements. For observed TW non-card rolls use equipment[slot].random_options, a list of exact stat strings or {line,text} records. No enchant item ID is needed. Keep units. Omit uncertain effects. Unconfirmed slot effects go in unresolved_enchants. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets."""
     return build_tools.create_build(
         job,
         base_level,

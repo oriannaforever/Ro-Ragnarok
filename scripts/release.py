@@ -63,7 +63,7 @@ def main(report):
     required = {
         Path(name)
         for name in (
-            "requirements.lock", "requirements.txt", "server.py", "engine.py", "character_state.py",
+            "requirements.lock", "requirements.txt", "server.py", "engine.py", "character_state.py", "random_options.py", "tw_random_options.json",
             "fixtures/physical.json", "fixtures/magic.json", "fixtures/verification.json",
         )
     }

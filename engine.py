@@ -323,6 +323,11 @@ def apply_slots(build, changes, items, slots):
             spec = {"item": None}
         if not isinstance(spec, dict) or "item" not in spec:
             raise ValueError(f"{part}: replacement requires item (or null)")
+        if "random_options" in spec:
+            if "confirmed_options" in spec:
+                raise ValueError(f"{part}: supply random_options or confirmed_options only once")
+            spec = dict(spec)
+            spec["confirmed_options"] = spec.pop("random_options")
         unknown = set(spec) - {
             "item",
             "refine",

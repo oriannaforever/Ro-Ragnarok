@@ -21,6 +21,8 @@ tw_check.official 才是已取得的官方條目。只有 official_url 時僅提
 
 預設只查少量相關選項。兩套比較只傳基準與一個候選，優先回報差值與警告。使用者要求拆解時才設 detailed=true。不主動擴大搜尋預算。
 
-完整機體請用 search_skills(job_id, learned=true) 確認已學與被動技能 ID，依客戶端名稱與代碼區分近義技能。等級用 learned_skills 傳入。BUFF 另傳 buffs，AP 與條件放入 combat_state。使用同名服飾石須附實際 ID 和載體。未知隨機附魔填 unresolved_enchants，未提供遊戲畫面或回放中的準確詞條時勿猜數值。未確認觸發條件時保持關閉。
+完整機體請用 search_skills(job_id, learned=true) 確認已學與被動技能 ID，依客戶端名稱與代碼區分近義技能。等級用 learned_skills 傳入。BUFF 另傳 buffs，AP 與條件放入 combat_state。使用同名服飾石須附實際 ID 和載體。未知隨機附魔填 unresolved_enchants，未提供準確詞條時勿猜數值。未確認觸發條件時保持關閉。
 
 先看 calculation_status。partial 必須說明影響結果的缺項和未支援效果，失敗或資料不足時不報零傷害。需要時用 detailed=true 查 character_trace 的等級、套裝來源與破防。不可將裝備授予當作已學或生效中的 BUFF，不能用同一引擎對照結果宣稱雙引擎驗證。
+
+查隨機附魔時，先用 get_enchants 取得本地範圍與官網搜尋連結。可用網頁搜尋時，優先 Google 搜尋「台服裝備正式名稱 附魔 site:ro.gnjoy.com.tw」。查看前幾個官方公告，核對內文的目標裝備、附魔材料、第一條與第二條等位置、版本及範圍。不能用摘要或網址替代原文。僅傳公開裝備名稱。已知的實際隨機能力放在該部位 random_options，例如 [{"line":2,"text":"攻擊後延遲-3%"}]。不要索取隨機詞條的物品 ID，不要填入 cards 或重複加入本體和精煉效果。承認後期剩餘點數可用於前期技能，依 point_budget.shortfall 判斷是否超支。

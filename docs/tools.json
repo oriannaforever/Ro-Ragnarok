@@ -138,7 +138,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Get socket enchant entries and native random option sources. Missing probability data cannot identify a roll. Use slot_id and query for smaller pages.",
+    "description": "Get socket enchant entries and paged random option ranges. For TW use tw_check.enchant_search_url to find official notices. A range does not identify the actual roll.",
     "inputSchema": {
       "properties": {
         "include_kro": {
@@ -844,7 +844,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. Optional learned_skills maps numeric skill ID strings to levels. Use buffs [{id or name, level}] instead of buff_ids for explicit levels. combat_state accepts ap, no_death_bonus, rescue_angel, use_client_supplements. Only supply confirmed_options with actual game_ui/replay evidence. Unconfirmed slot effects go in unresolved_enchants. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets.",
+    "description": "Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. Optional learned_skills maps numeric skill ID strings to levels. Use buffs [{id or name, level}] instead of buff_ids for explicit levels. combat_state accepts ap, no_death_bonus, rescue_angel, use_client_supplements. For observed TW non-card rolls use equipment[slot].random_options, a list of exact stat strings or {line,text} records. No enchant item ID is needed. Keep units. Omit uncertain effects. Unconfirmed slot effects go in unresolved_enchants. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets.",
     "inputSchema": {
       "properties": {
         "base_level": {

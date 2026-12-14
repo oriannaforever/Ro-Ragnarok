@@ -59,6 +59,12 @@ def desktop(args):
         spec.pop("unresolved_enchants", None)
     req = build_tools.create_build(**raw)
     native = {k: v for k, v in req["build"].items() if k not in state.FIELDS}
+    # The native desktop loads random options from the equipment notes.
+    templates = core.build_stage13_lapine_runtime(rt.data_dir, rt.data.parsed_items)["enchant_names"]
+    for part, entries in req["build"].get("confirmed_options", {}).items():
+        native[part + "_note"] = "\n".join(
+            core._stage13_replace_percent_tokens(templates[e["code"]], str(e["value"])) for e in entries
+        )
     code_ids = core.stage19_load_skill_csv_maps(rt.data_dir)[0]
     native["技能_note"] = core.stage19_build_enable_skill_note(
         {code: levels.get(str(sid), 0) for code, sid in code_ids.items()}, code_ids
@@ -178,8 +184,11 @@ class Character(unittest.TestCase):
                 calculate({**args, **patch})
 
     def test_confirmed_random_affix_cannot_leak(self):
-        option = {"box": "Cursed_Blood", "source": "game_ui", "code": "VAR_PLUSASPD", "value": 1}
+        option = {"box": "Cursed_Blood", "source": "game_ui", "code": "VAR_PLUSASPDPERCENT", "value": 3}
         for update in (
+            {"code": "VAR_PLUSASPD"},
+            {"line": 1},
+            {"value": 6},
             {"source": "guess"},
             {"box": "Gold_Statue"},
             {"code": "raw"},

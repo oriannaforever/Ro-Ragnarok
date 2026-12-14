@@ -4,7 +4,7 @@
 
 ## 使用
 
-完整機體可傳 learned_skills、buffs、combat_state。搜尋跨轉職技能時指定 job_id 和 learned=true。實際施放效果及裝備授予等級分開顯示。請先查看 calculation_status，再解讀傷害。詳見[完整機體與追蹤欄位](docs/character.md)。
+完整機體可傳 learned_skills、buffs、combat_state。後期技能點可補前期技能。沒有道具 ID 的隨機附魔用裝備的 random_options 傳入原文和數值。搜尋跨轉職技能時指定 job_id 和 learned=true。實際施放效果及裝備授予等級分開顯示。請先查看 calculation_status，再解讀傷害。詳見[完整機體與追蹤欄位](docs/character.md)。
 
 直接查詢道具、技能或魔物 ID。要比較兩套裝備，請提供一套完整機體與一份差異。預設以台服資料加上鎖定版 USER 修訂計算。選用 include_kro 才會混入韓服資料。缺值時先確認，無法計算與零傷害分開處理。
 
