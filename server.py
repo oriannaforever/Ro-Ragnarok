@@ -58,7 +58,7 @@ READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=F
 
 @worker.register(mcp, READ)
 def engine_info(include_kro: bool = False, verify: bool = False) -> dict[str, Any]:
-    """Get versions, slot keys, stats and character_features for TW random options and cross-stage skill points. include_kro mixes servers. Only for explicit client tests, verify=true checks one pinned TW item and recomputes physical and magic examples, returning a fresh receipt instead of metadata."""
+    """Get versions, data_snapshot, slot keys, stats and character_features including TW precast_magic, expiatio_level and timed_buffs. Identify data by data_tree. include_kro mixes servers. Only for explicit client tests, verify=true recomputes physical and magic examples."""
     if verify:
         if include_kro:
             raise ValueError("The device check requires TW mode")
@@ -76,7 +76,7 @@ def search_items(
     equipped_item_id: int | None = None,
     include_kro: bool = False,
 ) -> dict[str, Any]:
-    """Search pinned equipment previews (裝備 or 卡片). For TW item facts check GNJOY first when browsing is available. No live checks here."""
+    """Search usable equipment (裝備 or 卡片). Supports 冒险帽 and 炽天使LT. Empty search does not prove an item is missing. Use get_item by ID for description-only records. Check GNJOY first when browsing is available."""
     page = engine.search(query, part, limit, include_kro, offset, field_type, equipped_item_id)
     reply = lookup(include_kro, page, equipment=True)
     reply["available"] = page["total"] > 0
@@ -147,7 +147,7 @@ def search_skills(
     buffs: bool = False,
     learned: bool = False,
 ) -> dict[str, Any]:
-    """Search attacks. Use learned=true with job_id to find cross-stage skills by client name, ID or code. Use buffs=true for separate BUFF selectors."""
+    """Search attacks. Use learned=true with job_id to find cross-stage skills. Use buffs=true for BUFF selectors. 魔法醒悟3 and 赎罪3 return separate buff IDs, skill IDs, durations and levels."""
     if learned:
         if not job_id or buffs:
             raise ValueError("Supply job_id and disable buffs for learned skill search")
@@ -196,7 +196,7 @@ def calculate_build(
     include_kro: bool = False,
     detailed: bool = False,
 ) -> dict[str, Any]:
-    """Return single-cast damage, timing, warnings and point_budget when available. Later stages may pay for earlier skills. Only shortfall indicates insufficient points. Use detailed=true for effect sources and point_groups. Missing damage is unknown."""
+    """Return single-cast damage, warnings, point_budget and buff_status. Check active and selected_level separately from available_level after swapping. Only shortfall indicates insufficient points. Use detailed=true for sources. Missing damage is unknown."""
     result = engine.calculate(build, overrides, include_kro)
     if detailed:
         return result
@@ -214,6 +214,8 @@ def calculate_build(
     }
     card["aspd"] = result["status"].get("aspd", {}).get("value")
     trace = result.get("character_trace", {})
+    if trace.get("buff_status"):
+        card["buff_status"] = trace["buff_status"]
     if "point_budget" in trace:
         card["point_budget"] = trace["point_budget"]
     if trace.get("confirmed_options"):
@@ -333,7 +335,7 @@ def create_character_build(
     buffs: list[dict[str, Any]] | None = None,
     combat_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. Optional learned_skills maps numeric skill ID strings to levels. Use buffs [{id or name, level}] instead of buff_ids for explicit levels. combat_state accepts ap, no_death_bonus, rescue_angel, use_client_supplements. For observed TW non-card rolls use equipment[slot].random_options, a list of exact stat strings or {line,text} records. No enchant item ID is needed. Keep units. Omit uncertain effects. Unconfirmed slot effects go in unresolved_enchants. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets."""
+    """Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. Optional learned_skills maps numeric skill ID strings to levels. Use buffs for confirmed active casts only. TW examples [{"name":"魔法醒悟","level":3,"cast_item":{"item":400551,"refine":12},"elapsed_seconds":30},{"name":"赎罪","level":3}]. Optional cast_item is a previously worn +12 or higher hat, never re-equip it. Omit elapsed_seconds for confirmed active casts of unknown age. BUFF IDs 355 and 340 differ from skill IDs. Ring 491123 grants Lv3 (A Lv5), never auto-casts. Do not mix buffs with buff_ids. combat_state accepts ap, no_death_bonus, rescue_angel, use_client_supplements. For observed TW non-card rolls use equipment[slot].random_options, a list of exact stat strings or {line,text} records. No enchant item ID is needed. Keep units. Omit uncertain effects. Unconfirmed slot effects go in unresolved_enchants. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets."""
     return build_tools.create_build(
         job,
         base_level,

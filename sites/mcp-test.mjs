@@ -5,6 +5,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {createRoServer} from './mcp.mjs';
 import {verifySite,compareCase} from './verify.mjs';
+import {verifyBuffs} from './verify-buffs.mjs';
 
 assert.throws(() => createRoServer(), /owner session/);
 let allowed = false;
@@ -46,6 +47,9 @@ try {
   });
   console.log(JSON.stringify(check));
   assert.equal(check.passed,true);
+  const timed = await verifyBuffs(run,load('magic'));
+  console.log(JSON.stringify(timed));
+  assert.equal(timed.passed,true);
   const incomplete = await compareCase({damage:{total_damage:0}},ref.physical.fields,ref.source);
   assert(incomplete.differences.includes("source_or_mode"));
   assert(incomplete.differences.includes("damage.total_damage_min"));

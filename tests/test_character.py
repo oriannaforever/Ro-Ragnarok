@@ -95,6 +95,77 @@ class Boundary(unittest.TestCase):
 
 @unittest.skipUnless(NATIVE, "Private native data required")
 class Character(unittest.TestCase):
+    def test_precast_hat_and_expiry(self):
+        spell = {"name": "魔法醒悟3", "cast_item": {"item": 400551, "refine": 12}}
+        weapon = {"右手(武器)": {"item": 640034, "refine": 12}}
+        before = calculate(synthetic(equipment=weapon))
+        req = build_tools.create_build(**synthetic(
+            equipment={**weapon, "頭上": spell["cast_item"]},
+            buffs=[{**spell, "elapsed_seconds": 119}],
+        ))
+        changed = engine.prepare_build(req["build"], {"頭上": None})
+        now = engine.calculate(changed, req["overrides"])
+        trace = now["character_trace"]
+        active, = trace["buff_status"]
+        self.assertEqual((active["actual_level"], active["available_level"], active["remaining_seconds"]), (3, 0, 1))
+        self.assertTrue(active["active"])
+        self.assertNotIn("2206", trace["effective_skill_levels"])
+        self.assertNotIn("頭上_equip", trace["items"])
+        self.assertEqual(trace["point_budget"], before["character_trace"]["point_budget"])
+        self.assertEqual(now["calculation_status"], "complete")
+        self.assertEqual(now["damage"], calculate(synthetic(equipment=weapon, buff_ids=[355]))["damage"])
+        self.assertGreater(now["damage"]["total_damage_min"], before["damage"]["total_damage_min"])
+        expired = calculate(synthetic(equipment=weapon, buffs=[{**spell, "elapsed_seconds": 120}]))
+        self.assertEqual(expired["damage"], before["damage"])
+        self.assertFalse(expired["character_trace"]["buff_status"][0]["active"])
+        for bad in [
+            {"cast_item": {"item": 400551, "refine": 11}},
+            {"cast_item": {"item": 400724, "refine": 12}},
+            {"cast_item": {"item": 400551, "refine": 12, "note": "anything"}},
+            {"name": "魔法省悟", "level": 4}, {"name": "赎罪3"}, {"level": 2},
+            {"elapsed_seconds": -1}, {"elapsed_seconds": True},
+        ]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                calculate(synthetic(buffs=[{**spell, **bad}]))
+
+    def test_ring_checkbox_and_level_priority(self):
+        ring = {"item": "炽天使LT"}
+        gear = {"飾品右": ring}
+        off = calculate(synthetic(equipment=gear))
+        self.assertFalse(off["character_trace"]["buff_status"][0]["active"])
+        self.assertEqual(off["character_trace"]["defenses"]["mdef"]["raw"], 10)
+        for grade, selector, granted, actual in [
+            ("N", {"buff_ids": [340]}, 3, 3),
+            ("D", {"buffs": [{"name": "贖罪"}]}, 3, 3),
+            ("A", {"buffs": [{"name": "赎罪"}]}, 5, 5),
+            ("A", {"buffs": [{"name": "赎罪 Lv.3"}]}, 5, 3),
+        ]:
+            ring["grade"] = grade
+            req = build_tools.create_build(**synthetic(equipment=gear, **selector))
+            out = engine.calculate(req["build"], req["overrides"])["character_trace"]
+            status, = out["buff_status"]
+            self.assertEqual((status["available_level"], status["actual_level"]), (granted, actual))
+            self.assertTrue(status["active"])
+            self.assertEqual(status["ignore_def_mdef_pct"], actual * 5)
+            self.assertEqual(out["defenses"]["mdef"]["raw"], (10 if grade == "N" else 15) + actual * 5)
+            self.assertEqual([r["value"] for r in out["buffs"][0]["contributions"]], [actual * 5] * 2)
+            self.assertNotIn("2053", req["build"]["learned_skills"])
+            changed = engine.prepare_build(req["build"], {"飾品右": None})
+            after = engine.calculate(changed, req["overrides"])["character_trace"]["buff_status"][0]
+            self.assertEqual((after["available_level"], after["actual_level"]), (0, actual))
+        expired = calculate(synthetic(buffs=[{"id": 340, "level": 3, "elapsed_seconds": 210}]))
+        self.assertEqual(expired["character_trace"]["defenses"]["mdef"]["raw"], 0)
+        self.assertFalse(expired["character_trace"]["buff_status"][0]["active"])
+
+    def test_chat_lookup_and_updated_data(self):
+        self.assertEqual(engine.buffs("魔法醒悟3")[0]["id"], 355)
+        self.assertEqual(engine.buffs("赎罪3")[0]["id"], 340)
+        self.assertEqual(engine.skill(2053)["buff"]["levels"][3]["ignore_def_mdef_pct"], 15)
+        self.assertEqual(engine.skill(2206)["buff"]["levels"][3]["duration_seconds"], 120)
+        self.assertEqual(engine.search("炽天使LT")["items"][0]["item_id"], 491123)
+        self.assertEqual(engine.item(400551)["buff_grant"]["min_refine"], 12)
+        self.assertEqual(engine.monster(22527)["data"]["monster_id"], 22527)
+
     def test_skill_boundaries(self):
         for lv in (
             {"5450": 11},

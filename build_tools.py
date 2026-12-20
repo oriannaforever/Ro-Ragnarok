@@ -167,6 +167,7 @@ def create_build(
         state.configure(native, core, rt, learned_skills, buffs, combat_state)
         known_buff = core.character_build_enabled_skill_names(native["buff"], rt.data.skill_entries)
         native = engine.apply_slots(native, equipment, rt.data.parsed_items, slots)
+        state.pin_cast_levels(core, rt, native)
         overrides = copy.deepcopy(combat_overrides or {})
         overrides.update(skill_id=skill_id, skill_level=integer(skill_level, "skill_level", 1))
         if state.FIELDS & native.keys():

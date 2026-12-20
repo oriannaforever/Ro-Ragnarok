@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import integrity
 import random_options
+import character_state
+import engine
 
 
 def site_tools():
@@ -21,7 +23,7 @@ def site_tools():
     ]
 
 
-def build():
+def native_files():
     integrity.verify()
     files = [
         "ItemSearchApp.py",
@@ -42,6 +44,32 @@ def build():
         s: hashlib.sha256((integrity.UPSTREAM / s).read_bytes()).hexdigest()
         for s in sorted(files)
     }
+    return hashes
+
+
+def update_metadata(z, hashes):
+    info = engine.info()
+    manifest = {key: info[key] for key in (
+        "adapter_version", "upstream_commit", "core_version", "data_snapshot",
+        "data_tree", "data_version", "item_count",
+    )}
+    manifest["files"] = {
+        name: {"sha256": digest, "bytes": (integrity.UPSTREAM / name).stat().st_size}
+        for name, digest in hashes.items()
+    }
+    rules = {
+        "buffs": character_state.buff_catalog(),
+        "items": {k: character_state.item_buff(k) for k in (character_state.HAT, character_state.RING)},
+        "item_terms": character_state.ITEM_TERMS,
+    }
+    z.writestr("native-lock.json", json.dumps(manifest, indent=2))
+    z.writestr("timed-buffs.json", json.dumps(rules, ensure_ascii=False, indent=2))
+    for name in ["buffs.mjs", "buffs-test.mjs", "stage-source.mjs", "verify-buffs.mjs"]:
+        z.write(ROOT / "sites" / name, name)
+
+
+def build():
+    hashes = native_files()
     digest = hashlib.sha256(
         b"".join(k.encode() + b"\0" + bytes.fromhex(h) for k, h in hashes.items())
     ).hexdigest()
@@ -100,6 +128,7 @@ def build():
         ]:
             z.write(ROOT / "sites" / name, name)
         z.write(ROOT / "plugin/skills/equipment/SKILL.md", "usage.md")
+        update_metadata(z, hashes)
         z.writestr("handlers.py", source)
         z.writestr("tools.json", json.dumps(tools, ensure_ascii=False))
         z.writestr("native.sha256", "".join(f"{v}  {k}\n" for k, v in hashes.items()))
@@ -135,8 +164,12 @@ def package_update():
     update = ROOT / "dist" / f"RO-Sites-Plugin-{manifest['version']}.zip"
     update.parent.mkdir(exist_ok=True)
     with ZipFile(update, "w", compression=ZIP_DEFLATED) as z:
-        for name in ["UPDATE.md", "character.mjs"]:
+        update_metadata(z, native_files())
+        for name in ["UPDATE.md", "character.mjs", "verify.mjs"]:
             z.write(ROOT / "sites" / name, name)
+        for name in ["physical", "magic", "replacement", "verification"]:
+            path = f"fixtures/{name}.json"
+            z.write(ROOT / path, path)
         z.writestr("plugin-update.json", json.dumps(patch, ensure_ascii=False, indent=2))
         z.writestr("allowed-functions.json", json.dumps(sorted(random_options.FUNCTIONS)))
         z.write(ROOT / "docs/character.md", "character.md")
@@ -144,6 +177,7 @@ def package_update():
         z.writestr("tools.json", json.dumps(site_tools(), ensure_ascii=False))
         z.write(ROOT / "tw_random_options.json", "tw_random_options.json")
         for name in [
+            "integrity.py",
             "character_state.py",
             "random_options.py",
             "tw_random_options.json",

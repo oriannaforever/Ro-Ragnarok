@@ -14,7 +14,7 @@ import integrity
 import validation
 from integrity import UPSTREAM, UPSTREAM_SHA
 
-VERSION = "0.6.0-alpha.3"
+VERSION = "0.6.0-alpha.4"
 LOCK = RLock()
 COMBAT = "_roitemsearch_combat"
 
@@ -90,6 +90,15 @@ def info(include_kro=False):
             "character_features": {
                 "random_options": not include_kro,
                 "later_points_for_earlier_skills": True,
+                "timed_buffs": not include_kro,
+                "precast_magic": not include_kro,
+                "expiatio_level": not include_kro,
+            },
+            "data_snapshot": {
+                "data_tree": integrity.DATA_TREE,
+                "tw_items_date": "2026-12-15",
+                "upstream_date": "2026-12-20",
+                "cached_monsters": len(list((UPSTREAM / "data/monster").glob("*.json"))),
             },
             "combat_state_fields": sorted(state.SWITCHES | {"ap"}),
             "independent_engine_verified": False,
@@ -120,16 +129,20 @@ def search(
             raise ValueError("Unknown equipment slot")
         if field_type not in {"裝備", "卡片", "卡片1", "卡片2", "卡片3", "卡片4"}:
             raise ValueError("Unsupported search field")
-        return core.stage21_search_equipment_items(
+        term = state.item_term(query)
+        page = core.stage21_search_equipment_items(
             rt.data.parsed_items,
             rt.data.equipment_data,
-            query,
+            term,
             part_name=part,
             limit=max(1, min(100, limit)),
             offset=max(0, offset),
             field_type=field_type,
             equipped_item_id=equipped_item_id,
         )
+        if term != query:
+            page["original_query"] = query
+        return page
 
 
 def item(item_id, include_kro=False):
@@ -142,6 +155,8 @@ def item(item_id, include_kro=False):
         summary = core.stage21_get_equipment_item(rt.data.parsed_items, rt.data.equipment_data, item_id)
         return {
             "item_id": item_id,
+            "effect_record_available": item_id in rt.data.equipment_data,
+            **({"buff_grant": state.item_buff(item_id)} if not include_kro and item_id in (state.HAT, state.RING) else {}),
             "summary": summary,
             "name": raw.get("name"),
             "description": raw.get("description", []),
@@ -177,15 +192,22 @@ def client_skills():
 def buffs(query="", limit=30, include_kro=False):
     with LOCK:
         _, rt, _ = load_engine(include_kro)
+        term, requested = state.buff_term(query)
+        catalog = {} if include_kro else state.buff_catalog()
+        for name, meta in catalog.items():
+            if term.casefold() in (str(meta["skill_id"]), meta["code"].casefold()):
+                term = name
         return [
             dict(
                 name=k,
                 ids=v.get("buff"),
                 kind=v.get("type"),
                 exclusive=v.get("exclusive"),
+                **catalog.get(k, {}),
+                **({"requested_level": requested} if requested is not None and k == term else {}),
             )
             for k, v in rt.data.skill_entries.items()
-            if query.casefold() in f"{k} {v.get('buff', '')}".casefold()
+            if term.casefold() in f"{k} {v.get('buff', '')}".casefold()
         ][: max(1, min(100, limit))]
 
 
@@ -193,6 +215,11 @@ def skill(skill_id, include_kro=False):
     with LOCK:
         core, rt, _ = load_engine(include_kro)
         row = core.stage17_get_skill_row(rt.data_dir, int(skill_id))
+        buff = next(((n, r) for n, r in state.TIMED.items() if r["skill_id"] == int(skill_id)), None)
+        if buff and not include_kro:
+            name, meta = buff
+            row = {**(row or {}), "Code": meta["code"], "skill_id": int(skill_id),
+                   "buff": {"name": name, **state.buff_catalog()[name]}}
         if not row:
             return None
         meta, descriptions = client_skills()
@@ -304,6 +331,7 @@ def resolve_name(value, items, ids=None, field=None):
         return name
     if not isinstance(value, str):
         raise ValueError("Item must be an ID or exact name")
+    value = state.item_term(value)
     matches = [k for k, v in items.items() if v.get("name") == value or v.get("base_name") == value]
     if len(matches) != 1:
         raise ValueError(f"Missing or ambiguous item {value!r}. Candidate IDs {matches[:12]}. Supply an ID.")
@@ -425,6 +453,8 @@ def summary(result):
     return {
         **{k: result[k] for k in state.STATUS if k in result},
         "available": True,
+        **({"buff_status": result["character_trace"]["buff_status"]}
+           if result.get("character_trace", {}).get("buff_status") else {}),
         "minimum": damage.get("total_damage_min"),
         "maximum": damage.get("total_damage"),
         "skill": damage.get("skill"),

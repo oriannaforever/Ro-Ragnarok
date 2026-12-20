@@ -1,6 +1,13 @@
 # RO 裝備計算器 · 私人原站更新
 
-在現有 Sites 專案套用兩項修正。沿用站點、插件識別碼、MCP 路徑、擁有者身分驗證、僅本人存取、授權和限流設定。保留目前版本以便回退。不要建立副本、分享、公開、增加外部服務或啟用付費資源。此包提供原站編輯用的程式與設定，不能直接在插件目錄匯入。
+在現有 Sites 私人草稿合併 0.6.0-alpha.4。沿用站點、插件識別碼、MCP 路徑、擁有者身分驗證、僅本人存取、授權和限流設定。保留目前版本以便回退。不要建立副本、分享、公開、增加外部服務或啟用付費資源。此包提供原站編輯用的程式與設定，不能直接在插件目錄匯入。
+
+## 引擎及資料更新
+
+1. 先讀 native-lock.json。上游為 z2911902/ROItemSearchApp 的 8dfcd5dadc599ec2f25f1319440aa6efce234b39，核心 v0.22.14。既有 v0.22.13 基準為 28e122903326b24bb718d0b81764013688f114bc。比對實際原站版本後合併，保留原站既有功能。原版 version.txt 未隨資料更新，請核對 data_tree 和逐檔 SHA-256。
+2. 只在獲授權的私人建置環境執行 `node stage-source.mjs /path/to/checkout ./verified-input`，或有 GitHub 存取權時使用 `node stage-source.mjs --download ./verified-input`。先驗證每個檔案再建立輸出，異常時保留上一版。包內只有來源清單與雜湊，沒有原版資料庫。不得於玩家每次請求時下載。
+3. 用原站建置器重建伺服器端資料。更新 TW、USER、附魔與改造、技能及魔物快取，KRO 維持選用且只補缺項。移植核心差異，保留裝備搜尋的效果記錄限制，處理技能樹職業篩選。禁止將新核心的 attack_triggers 或原文公式直接開放給工具輸入。台服應載入 21,460 筆物品、45 個本機魔物明細檔，抽查魔物 22527。用 get_item 按 ID 區分純說明與缺少物品。不要從舊版 build 直接複製 calculation_source。
+4. 無法取得來源、缺少原站建置器或校驗不符時，停止該項切換，回報所缺資料。禁止僅修改版本標籤。
 
 ## 合併方式
 
@@ -34,6 +41,25 @@ for (const {name, args} of rolls.effects) applyNativeEffect(name, args);
 
 取 `context.snapshot()` 的 point_groups 和 point_budget，替換逐階超額判斷。後期點數先供本階使用，剩餘可支付前期技能。任務技能免計。僅對 shortfall 大於零的階段報點數不足，保留前置及等級檢查。在摘要中附上 point_budget，詳細結果用 character_trace.point_groups 列出 funded_by。
 
-## 更新範圍
+## 三、施法狀態和換裝
 
-依擁有者要求，本次不執行回歸測試或傷害自檢。完成接線後在原站依平台權限私下部署，更新原插件並刷新 MCP 工具清單。回報實際站點版本及是否已刷新，分開說明待驗狀態。若需要擁有者在原站完成發布，停在原站的私人草稿並告知。
+僅台服啟用。將 buffs.mjs 和 timed-buffs.json 放在伺服器端。目錄資料由鎖定版客戶端技能表產生。每次計算建立新的技能上下文。先將裝備名稱解析成台服 ID，再正規化勾選。玩家未勾選的授予技能不可自動施放。
+
+~~~js
+import {createTimedBuffs} from './buffs.mjs';
+const timed = createTimedBuffs(catalog); // timed-buffs.json
+const entries = input.buffs ?? (input.buff_ids ?? []).map(id => ({id:Number(id)}));
+const {selected, other} = timed.prepare(entries, resolvedEquipment);
+// 只把 other 交給舊的通用 BUFF 迴圈，沿用其等級、互斥與輸入驗證。
+// 將 selected 連同已選等級和施法來源存入 build。換裝時保留這份紀錄。
+// 在裝備授予結算之後、傷害運算之前，執行一次。
+const buff_status = timed.apply(selected, context, applyNativeEffect);
+~~~
+
+- 拒絕同時傳入非空 buff_ids 和 buffs。resolvedEquipment 採用各部位的 {item,refine,grade}。applyNativeEffect 使用既有原生效果分派器，將兩項忽視效果記入技能來源。不要再從固定效果表重複加上 25%。傷害計算讀取 context.active(2206)，不要求目前裝備仍授予該技能。cast_item 永不進入目前裝備列表。elapsed_seconds 達到時限時不套用並提示已到期。
+- 用 timed.itemTerm 正規化搜尋詞，timed.lookup 正規化這兩項技能或 BUFF 的搜尋。lookup 可依技能 ID 查資料，勾選時只使用 BUFF ID。其他技能沿用舊路徑。get_item 的 buff_grant 取自 catalog.items。保留 get_item 原本的官網優先查證規則。
+- 在 calculate_build 的摘要和 character_trace、換裝比較各方案回傳 buff_status。接線成功後，engine_info 才能回報 data_snapshot、precast_magic、timed_buffs、expiatio_level，後三項在 character_features 內。混服模式不得標示台服時限支援。
+
+## 驗收與回退
+
+在建置目錄執行 `node --test buffs-test.mjs`。使用原站實際工具分派器 call(name,args) 執行 verify.mjs 的 verifySite(call, reference, inputs) 及 verify-buffs.mjs 的 verifyBuffs(call, inputs.magic)。reference 為 fixtures/verification.json，inputs 為 fixtures 中的 physical、magic、replacement。應通過 3 組共 93 欄及 5 項狀態檢查。不得將預期結果寫進處理器。若部署需本人確認，停在私人草稿。僅在原站通過核對後，按擁有者授權私下更新並刷新 MCP 清單。若有差異，退回先前私有版本及對應資料。回報真正載入的核心、data_tree、檢查結果與是否完成刷新。

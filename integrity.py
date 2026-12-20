@@ -5,9 +5,9 @@ import os
 import subprocess
 from pathlib import Path
 
-UPSTREAM_SHA = "28e122903326b24bb718d0b81764013688f114bc"
-TREE_SHA256 = "e8124eba1fae7925f3e64ec3e49a4256f10f9f6341b565cc6f4e0f1d0b1e3987"
-DATA_TREE = "f0b3a58e5955bca8a6db84ad48419f343b111954"
+UPSTREAM_SHA = "8dfcd5dadc599ec2f25f1319440aa6efce234b39"
+TREE_SHA256 = "5ad5f09d6ccea9dd08eda89f389ce3809d563b2345a6f433771764a4dea22373"
+DATA_TREE = "0106654758bc53f7dcb0b940adffd181cd935e8b"
 UPSTREAM = Path(os.getenv("RO_UPSTREAM", Path(__file__).parent / "upstream")).resolve()
 
 

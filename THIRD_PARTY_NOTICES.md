@@ -2,7 +2,7 @@
 
 | 來源 | 核實結果與處理 |
 |---|---|
-| [z2911902/ROItemSearchApp](https://github.com/z2911902/ROItemSearchApp/tree/28e122903326b24bb718d0b81764013688f114bc) | README 與 LICENSE 指程式碼為 GPL v3.0。執行時另取用，未修改其源檔。若散布結合成果，先確認 GPL 相容性、保留授權與作者，備妥完整對應源碼、變更及建置安裝腳本。 |
+| [z2911902/ROItemSearchApp](https://github.com/z2911902/ROItemSearchApp/tree/8dfcd5dadc599ec2f25f1319440aa6efce234b39) | README 與 LICENSE 指程式碼為 GPL v3.0。執行時另取用，未修改其源檔。若散布結合成果，先確認 GPL 相容性、保留授權與作者，備妥完整對應源碼、變更及建置安裝腳本。 |
 | 遊戲客戶端衍生表、腳本、文字、圖示、商標、USER/KRO 修訂及怪物快取 | 上游明列第三方權利保留。快取含 Divine Pride 相關資料，職業表亦引用 rAthena。逐項確認來源、網路服務及再分發權限前不得對外提供。未將檔案放入 Git、鏡像或插件。 |
 | [Landgris/ROCalculator](https://github.com/Landgris/ROCalculator/tree/39d1fe89988330994bb72f3c1d6f563c343ce330) | README 與 gpl-3.0.txt 指 GPL 3，package.json 標 ISC。待作者釐清適用範圍。僅檢閱前端，未納入其程式或呼叫第三方 Worker。連鎖閃電有四次合計後處理。 |
 | [Python 套件](docs/dependencies.md) | 鎖定 40 項套件並列出已安裝 wheel 授權資訊。散布前逐一核對內含庫、授權文字與通知，另審 Python、Debian 與基礎鏡像系統套件。 |

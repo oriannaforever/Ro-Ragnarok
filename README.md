@@ -1,8 +1,10 @@
-# RO 裝備計算器 MCP · 0.6.0-alpha.3
+# RO 裝備計算器 MCP · 0.6.0-alpha.4
 
 私人開發版。非官方第三方整合，與 Gravity、遊戲營運商及上游作者無隸屬關係。模型結果僅供參考。擁有者提供的紀錄顯示 Sites 第 2 版已私人安裝。此倉庫維護 Python 參考實作，線上 JavaScript 版另行部署。詳見[驗收範圍](docs/sites.md)。
 
 ## 使用
+
+本版鎖定 ROItemSearchApp v0.22.14 核心和 2026-12-20 快照。台服物品表於 12 月 15 日更新。用 engine_info 的 data_snapshot.data_tree 核對版本。舊版完整機體請從原始參數重建。聊天可說「先用 +12 冒險帽-LT 施放魔法省悟 3，換冠後仍有效，另開贖罪 3」。摘要中的 buff_status 分開顯示目前可用等級與實際生效狀態。
 
 完整機體可傳 learned_skills、buffs、combat_state。後期技能點可補前期技能。沒有道具 ID 的隨機附魔用裝備的 random_options 傳入原文和數值。搜尋跨轉職技能時指定 job_id 和 learned=true。實際施放效果及裝備授予等級分開顯示。請先查看 calculation_status，再解讀傷害。詳見[完整機體與追蹤欄位](docs/character.md)。
 

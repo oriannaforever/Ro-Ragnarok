@@ -1,5 +1,9 @@
 # 私人部署與維護
 
+## 既有安裝升級
+
+先備份目前設定和原始機體輸入。新版本在獨立工作目錄執行以下重現步驟，使用新的 upstream、.private/snapshot 及 .private/native。不要覆蓋舊版，也不要讓不同版本共用原版參考輸出。保留既有身分驗證設定。暫存驗收可用 `RO_PORT=8767 docker compose -p ro-stage up -d --wait` 和 `bash scripts/verify.sh http://127.0.0.1:8767/mcp`。核對版本、data_tree、時限與破防後，依下方回滾方式保留可還原的映像與配套快照，再切換服務。更新後從儲存的原始輸入重建機體。
+
 ## 重現
 
 在已授權的 Linux 主機，使用 Python 3.12、Git、Docker BuildKit、Compose 2.24 以上。以獨立非管理員帳戶執行，先確認有權使用上游資料，勿在公開 CI 執行。工作目錄為倉庫根目錄，使用預設 upstream 路徑。

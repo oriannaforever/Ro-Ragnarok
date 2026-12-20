@@ -25,6 +25,14 @@ tw_check.official 才是已取得的官方條目。只有 official_url 時僅提
 
 先看 calculation_status。partial 必須說明影響結果的缺項和未支援效果，失敗或資料不足時不報零傷害。需要時用 detailed=true 查 character_trace 的等級、套裝來源與破防。不可將裝備授予當作已學或生效中的 BUFF，不能用同一引擎對照結果宣稱雙引擎驗證。
 
+## 聊天中的施法與換裝
+
+- 同一輪先看一次 engine_info 的 adapter_version、data_snapshot、character_features。以 data_tree 識別快照，version.txt 沒變不代表道具沒更新。換版本後從原始輸入重建，不沿用舊 build 的來源欄位。搜尋無結果且有 ID 時，用 get_item 直接查。effect_record_available=false 表示缺原生裝備腳本，先看是否為符文或另有來源。不要把只有文字的加成算進傷害。
+- 分開記錄目前穿戴、已學技能、已施放且仍有效的狀態。沒有說已施放或要勾選，就只列可用等級。查 BUFF 用 search_skills(buffs=true)。名稱可轉為台服正名，避免把 2206、2053 當作勾選 ID。舊站沒有功能標記時，說明限制，勿假稱已套用。
+- 「冒險帽先開魔法醒悟3再換冠」指魔法省悟，BUFF 355。precast_magic 有效時，equipment 只填換裝後的頭上，buffs 傳 {"name":"魔法省悟","level":3}。確認來源為 +12 以上潛能激發冒險帽-LT 且精煉已知時，可附 "cast_item":{"item":400551,"refine":12}，使用實際精煉。當前 available_level=0 不代表 active=false。其他標明卸裝解除的來源不可套用。不要補點或帶入冒險帽屬性。
+- 「炽天使LT赎罪3」指右飾品墮落熾天使之戒-LT（491123），BUFF 340。已勾選時傳 {"name":"贖罪","level":3}。A 階可施放 5 級，指定 3 級仍用 3 級。3 級只加 15% 物理與魔法防禦忽視，不再手補戒指本身或技能的數值。
+- 已知距離施放幾秒才填 elapsed_seconds，逐個狀態計時。未知秒數且玩家明確說仍有效時省略。只要涉及這兩個 BUFF，檢查回傳 buff_status 的 active、selected_level、remaining_seconds。若選定等級和生效資料不符，指出未計入項目，不把該結果當作完整機體。
+
 ## 隨機附魔與技能點
 
 - 先看 engine_info 的 character_features。舊版服務沒有支援標記時，核對線上工具說明，未支援的欄位要明示，不能悄悄省略後回報完整結果。

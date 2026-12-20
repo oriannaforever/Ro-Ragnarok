@@ -126,7 +126,7 @@ class AdapterTests(unittest.TestCase):
         )
         with (
             patch("validation.validate_build", return_value=[]),
-            patch("engine.load_engine", return_value=(fake_core, NS(), SLOTS)),
+            patch("engine.load_engine", return_value=(fake_core, NS(include_kro=False), SLOTS)),
             patch(
                 "engine.state.run",
                 return_value=(

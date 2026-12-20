@@ -1,7 +1,7 @@
 {
   "name": "ro-equipment-calculator",
-  "version": "0.6.0-alpha.3",
-  "description": "查詢 RO 道具、技能與魔物，按角色配點與隨機附魔計算單次傷害、比較換裝。私人非官方工具。",
+  "version": "0.6.0-alpha.4",
+  "description": "查詢 RO 道具、技能與魔物，按配點、附魔和已施放的狀態計算單次傷害與換裝差異。私人非官方工具。",
   "author": {"name":"RO Equipment Calculator contributors"},
   "keywords": ["RO", "equipment", "calculator"],
   "mcpServers": "./.mcp.json",
@@ -11,7 +11,7 @@
     "developerName": "RO Equipment Calculator contributors",
     "category": "Productivity",
     "shortDescription": "查裝備、算傷害、比較換裝",
-    "longDescription": "台服 RO 非官方計算工具。可用遊戲詞條原文或裝備截圖提供隨機附魔，按轉職階段核算技能點，再依指定機體比較傷害區間。結果為模型估算。",
+    "longDescription": "台服 RO 非官方計算工具。支援隨機附魔、跨轉職配點、冒險帽預先施放魔法省悟及贖罪等級選擇。區分當前裝備可用技能與已生效狀態，依指定機體比較傷害區間。結果為模型估算。",
     "brandColor": "#174B50",
     "composerIcon": "./assets/icon.svg",
     "logo": "./assets/icon.svg",
@@ -19,7 +19,7 @@
     "defaultPrompt": [
       "查詢道具 600030 的完整描述和橫揮斬附魔。",
       "查血腥騎士盾牌第二條可以有哪些攻擊後延遲附魔。",
-      "比較兩件灰狼鞋子的換裝結果，缺少機體資訊時先詢問我。"
+      "我用 +12 冒險帽-LT 施放魔法省悟 3 後換冠，炽天使 LT 勾選贖罪 3。計算時列出這兩個效果是否生效。"
     ]
   }
 }

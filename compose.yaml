@@ -1,6 +1,6 @@
 services:
   calculator:
-    image: ${RO_IMAGE:-ro-mcp:0.6.0-alpha.3}
+    image: ${RO_IMAGE:-ro-mcp:0.6.0-alpha.4}
     pull_policy: never
     ports:
       - "127.0.0.1:${RO_PORT:-8766}:8765"

@@ -5,7 +5,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Get versions, slot keys, stats and character_features for TW random options and cross-stage skill points. include_kro mixes servers. Only for explicit client tests, verify=true checks one pinned TW item and recomputes physical and magic examples, returning a fresh receipt instead of metadata.",
+    "description": "Get versions, data_snapshot, slot keys, stats and character_features including TW precast_magic, expiatio_level and timed_buffs. Identify data by data_tree. include_kro mixes servers. Only for explicit client tests, verify=true recomputes physical and magic examples.",
     "inputSchema": {
       "properties": {
         "include_kro": {
@@ -35,7 +35,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Search pinned equipment previews (裝備 or 卡片). For TW item facts check GNJOY first when browsing is available. No live checks here.",
+    "description": "Search usable equipment (裝備 or 卡片). Supports 冒险帽 and 炽天使LT. Empty search does not prove an item is missing. Use get_item by ID for description-only records. Check GNJOY first when browsing is available.",
     "inputSchema": {
       "properties": {
         "equipped_item_id": {
@@ -197,7 +197,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Search attacks. Use learned=true with job_id to find cross-stage skills by client name, ID or code. Use buffs=true for separate BUFF selectors.",
+    "description": "Search attacks. Use learned=true with job_id to find cross-stage skills. Use buffs=true for BUFF selectors. 魔法醒悟3 and 赎罪3 return separate buff IDs, skill IDs, durations and levels.",
     "inputSchema": {
       "properties": {
         "buffs": {
@@ -415,7 +415,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Return single-cast damage, timing, warnings and point_budget when available. Later stages may pay for earlier skills. Only shortfall indicates insufficient points. Use detailed=true for effect sources and point_groups. Missing damage is unknown.",
+    "description": "Return single-cast damage, warnings, point_budget and buff_status. Check active and selected_level separately from available_level after swapping. Only shortfall indicates insufficient points. Use detailed=true for sources. Missing damage is unknown.",
     "inputSchema": {
       "properties": {
         "build": {
@@ -844,7 +844,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. Optional learned_skills maps numeric skill ID strings to levels. Use buffs [{id or name, level}] instead of buff_ids for explicit levels. combat_state accepts ap, no_death_bonus, rescue_angel, use_client_supplements. For observed TW non-card rolls use equipment[slot].random_options, a list of exact stat strings or {line,text} records. No enchant item ID is needed. Keep units. Omit uncertain effects. Unconfirmed slot effects go in unresolved_enchants. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets.",
+    "description": "Supply job ID or exact name, all STR AGI VIT INT DEX LUK POW STA WIS SPL CON CRT, equipment {slot:{item,refine,grade,cards}}, skill ID/level and either cached monster_id or target {size,element,element_lv,race,class,def,defc,res,mdef,mdefc,mres,monster_luk}. Optional learned_skills maps numeric skill ID strings to levels. Use buffs for confirmed active casts only. TW examples [{\"name\":\"魔法醒悟\",\"level\":3,\"cast_item\":{\"item\":400551,\"refine\":12},\"elapsed_seconds\":30},{\"name\":\"赎罪\",\"level\":3}]. Optional cast_item is a previously worn +12 or higher hat, never re-equip it. Omit elapsed_seconds for confirmed active casts of unknown age. BUFF IDs 355 and 340 differ from skill IDs. Ring 491123 grants Lv3 (A Lv5), never auto-casts. Do not mix buffs with buff_ids. combat_state accepts ap, no_death_bonus, rescue_angel, use_client_supplements. For observed TW non-card rolls use equipment[slot].random_options, a list of exact stat strings or {line,text} records. No enchant item ID is needed. Keep units. Omit uncertain effects. Unconfirmed slot effects go in unresolved_enchants. No custom notes or formulas. Returns build and overrides for calculate_build. No personal presets.",
     "inputSchema": {
       "properties": {
         "base_level": {

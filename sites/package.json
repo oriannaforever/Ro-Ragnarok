@@ -6,7 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test character-test.mjs gnjoy-test.mjs && node mcp-test.mjs"
+    "test": "node --test character-test.mjs gnjoy-test.mjs buffs-test.mjs && node mcp-test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

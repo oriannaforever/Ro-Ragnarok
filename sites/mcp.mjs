@@ -13,7 +13,7 @@ const validators = new Map(tools.map(tool => [
 export function createRoServer({isOwner,enableGnjoy=false,enableRagnaPlace=false} = {}) {
   if (typeof isOwner !== 'function') throw new TypeError('A verified owner session is required');
   const server = new Server(
-    {name: 'ro-equipment-calculator', version: '0.6.0-alpha.3'},
+    {name: 'ro-equipment-calculator', version: '0.6.0-alpha.4'},
     {capabilities: {tools: {}}},
   );
 

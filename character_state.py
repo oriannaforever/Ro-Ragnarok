@@ -30,6 +30,47 @@ STATUS = (
 )
 SWITCHES = {"no_death_bonus", "rescue_angel", "use_client_supplements"}
 DEATH = "無死亡獎勵"
+RECOGNIZED = "魔法省悟"
+EXPIATIO = "贖罪"
+TIMED = {
+    RECOGNIZED: {"id": 355, "skill_id": 2206, "code": "WL_RECOGNIZEDSPELL", "aliases": ["魔法醒悟"]},
+    EXPIATIO: {"id": 340, "skill_id": 2053, "code": "AB_EXPIATIO", "aliases": ["赎罪"]},
+}
+HAT, RING = 400551, 491123
+ITEM_TERMS = {
+    "冒险帽": "冒險帽",
+    "冒险帽lt": "潛能激發冒險帽-LT",
+    "冒險帽lt": "潛能激發冒險帽-LT",
+    "潜能激发冒险帽lt": "潛能激發冒險帽-LT",
+    "炽天使lt": "墮落熾天使之戒-LT",
+    "熾天使lt": "墮落熾天使之戒-LT",
+    "堕落炽天使之戒lt": "墮落熾天使之戒-LT",
+}
+
+
+def item_term(value):
+    return ITEM_TERMS.get(re.sub(r"[-\s]", "", value).casefold(), value)
+
+
+def item_buff(key):
+    if key == HAT:
+        return {"name": RECOGNIZED, "id": 355, "level": 3, "min_refine": 12,
+                "auto_active": False, "precast_supported": True}
+    if key == RING:
+        return {"name": EXPIATIO, "id": 340, "level": 3, "grade_A_level": 5, "auto_active": False}
+    raise ValueError("Unknown BUFF source")
+
+
+def buff_term(value):
+    """Only interpret trailing levels on reviewed names. Some native names contain digits."""
+    if not isinstance(value, str):
+        raise ValueError("Expected a BUFF name")
+    m = re.fullmatch(r"(.+?)(?:\s*(?:lv\.?\s*)?([0-9]{1,3}))?", value.strip(), re.I)
+    if m:
+        for name, meta in TIMED.items():
+            if m[1] in [name, *meta["aliases"]]:
+                return name, int(m[2]) if m[2] else None
+    return value, None
 
 
 @lru_cache(maxsize=2)
@@ -124,16 +165,17 @@ def buff_list(core, rt, entries):
     skills = rt.data.skill_entries
     used = set()
     for entry in entries:
-        validation.only(entry, {"name", "id", "level"}, "buff")
+        validation.only(entry, {"name", "id", "level", "cast_item", "elapsed_seconds"}, "buff")
+        implied = None
         if ("id" in entry) == ("name" in entry):
             raise ValueError("Each buff needs either an id or a name")
         if "id" in entry:
             validation.number("buff ID", entry["id"], 1)
             bid = str(entry["id"])
         else:
-            name = entry["name"]
-            if not isinstance(name, str) or name not in skills:
-                raise ValueError("Unknown BUFF name")
+            name, implied = buff_term(entry["name"])
+            if name not in skills:
+                raise ValueError("Unknown BUFF name. Use search_skills with buffs=true.")
             ids = core._character_build_parse_buff_ids(skills[name].get("buff"))
             if len(ids) != 1:
                 raise ValueError(f"{name}: specify an exact BUFF ID")
@@ -141,15 +183,68 @@ def buff_list(core, rt, entries):
         matches = [n for n, v in skills.items() if bid in core._character_build_parse_buff_ids(v.get("buff"))]
         if len(matches) != 1 or matches[0] in used:
             raise ValueError(f"Unknown, duplicate or ambiguous BUFF ID {bid}: {matches[:8]}")
-        used.add(matches[0])
+        name = matches[0]
+        used.add(name)
         row = {"id": int(bid)}
-        if "level" in entry:
-            validation.number("buff level", entry["level"], 1)
-            if entry["level"] > 100 or matches[0] == DEATH:
+        if implied is not None and entry.get("level", implied) != implied:
+            raise ValueError(f"{name}: conflicting BUFF levels")
+        if implied is not None or "level" in entry:
+            level = entry.get("level", implied)
+            validation.number("buff level", level, 1)
+            if level > 100 or name == DEATH:
                 raise ValueError("Invalid level for BUFF")
-            row["level"] = entry["level"]
+            row["level"] = level
+        if "cast_item" in entry:
+            # A separate, historical source. Never place it in an equipment slot or
+            # grant the ability to cast again. Some other hats cancel on removal.
+            source = entry["cast_item"]
+            validation.only(source, {"item", "refine"}, "cast_item")
+            validation.number("cast item", source.get("item"), 1)
+            validation.number("cast refine", source.get("refine"))
+            if rt.include_kro or name != RECOGNIZED or source["item"] != HAT or source["refine"] < 12:
+                raise ValueError("換裝保留僅核對台服 +12 以上潛能激發冒險帽-LT 的魔法省悟")
+            if row.setdefault("level", 3) > 3:
+                raise ValueError("冒險帽-LT 只能提供魔法省悟 Lv3")
+            row["cast_item"] = source.copy()
+        if "elapsed_seconds" in entry:
+            if name not in TIMED or rt.include_kro:
+                raise ValueError("Timing is available only for TW 魔法省悟 and 贖罪")
+            validation.number("elapsed_seconds", entry["elapsed_seconds"])
+            row["elapsed_seconds"] = entry["elapsed_seconds"]
         out.append(row)
     return out
+
+
+def equipped_cast_level(rt, build, name):
+    """Only consult actual equipment for a selected BUFF with no explicit level."""
+    if rt.include_kro:
+        return None
+    slot, key = ("頭上", HAT) if name == RECOGNIZED else ("飾品右", RING)
+    field = slot + "_equip"
+    if not build.get(field) or build[field] != rt.data.parsed_items[key]["name"]:
+        return None
+    if build.get("item_ids", {}).get(field, key) != key:
+        return None
+    if name == RECOGNIZED:
+        return 3 if build.get(slot, build.get(slot + "_refine", 0)) >= 12 else None
+    return 5 if str(build.get(slot + "_階級", "N")).upper() in {"A", "4"} else 3
+
+
+def pin_cast_levels(core, rt, build):
+    """Freeze a selected cast before comparing other loadouts. Wearing gear never toggles it."""
+    selected = validation.buff_ids(build.get("buff", ""))
+    for name, rule in TIMED.items():
+        if str(rule["id"]) not in selected:
+            continue
+        level = equipped_cast_level(rt, build, name)
+        if level is None:
+            continue
+        if "buffs" not in build:
+            build["buffs"] = buff_list(core, rt, [{"id": int(x)} for x in build["buff"]])
+            build["buff"] = [row["id"] for row in build["buffs"]]
+        for row in build["buffs"]:
+            if row["id"] == rule["id"]:
+                row.setdefault("level", level)
 
 
 def validate_state(state):
@@ -300,17 +395,46 @@ def client_levels(code, pattern):
     return {int(m[1]): tuple(map(int, m.groups()[1:])) for m in re.finditer(rx, text)}
 
 
+@lru_cache(maxsize=2)
+def timed_levels(name):
+    """Read the same level rows as the native client. Refuse partial or changed tables."""
+    from engine import client_skills
+
+    code = TIMED[name]["code"]
+    pattern = r"持續時間(\d+)秒"
+    if name == EXPIATIO:
+        pattern = LEVEL_TABLES[name][1] + r"\s*/\s*" + pattern
+    table = client_levels(code, pattern)
+    maximum = int(client_skills()[0][code]["MaxLv"])
+    if set(table) != set(range(1, maximum + 1)):
+        raise ValueError(f"Review changed timing table for {name}")
+    return {
+        n: {"duration_seconds": values[-1], **({"ignore_def_mdef_pct": values[0]} if name == EXPIATIO else {})}
+        for n, values in table.items()
+    }
+
+
+def buff_catalog():
+    return {
+        name: {**meta, "levels": timed_levels(name)}
+        for name, meta in TIMED.items()
+    }
+
+
 def buff_effects(core, rt, build):
     from engine import client_skills
 
     records = rt.data.skill_entries.copy()
-    levels = {str(b["id"]): b.get("level") for b in build.get("buffs", [])}
+    selectors = {str(b["id"]): b for b in build.get("buffs", [])}
     names = core.character_build_enabled_skill_names(build.get("buff", ""), records)
     trace = []
     for name in names:
         e = records[name]
         bids = core._character_build_parse_buff_ids(e.get("buff"))
-        level = next((levels[i] for i in bids if i in levels), None)
+        entry = next((selectors[i] for i in bids if i in selectors), {})
+        level = entry.get("level")
+        if name in TIMED and level is None:
+            level = equipped_cast_level(rt, build, name)
         row = {
             "name": name,
             "ids": sorted(bids),
@@ -360,6 +484,26 @@ def buff_effects(core, rt, build):
             row.update(mode="skill_level", skill_id=int(match[1]))
         elif level is not None:
             row["reason"] = "Native BUFF is fixed. Requested level cannot be verified."
+        if name in TIMED and not rt.include_kro:
+            row["skill_id"] = TIMED[name]["skill_id"]
+            row["active"] = True
+            if "cast_item" in entry:
+                row["cast_item"] = entry["cast_item"].copy()
+            if level is None and "elapsed_seconds" in entry:
+                raise ValueError(f"{name}: specify the cast level to check elapsed_seconds")
+            selected = level or row["actual_level"]
+            if selected is not None:
+                row.update(selected_level=selected, **timed_levels(name)[selected])
+                row["timing"] = "confirmed_active" if level else "native_default"
+                if "elapsed_seconds" in entry:
+                    elapsed = entry["elapsed_seconds"]
+                    remaining = max(0, row["duration_seconds"] - elapsed)
+                    row.update(elapsed_seconds=elapsed, remaining_seconds=remaining,
+                               timing="active" if remaining else "expired", active=remaining > 0)
+                    if not remaining:
+                        # Keep the selector in the saved build, but never apply an
+                        # expired UseSkill flag or either native defense modifier.
+                        records[name] = {**e, "code": []}
         trace.append(row)
     return records, trace
 
@@ -536,16 +680,31 @@ def trace(core, rt, build, native, effects, context, details, available):
         row["contributions"] = contributions(effects, "技能：" + name)
         if "skill_id" in row:
             row["available_level"] = enabled.get(str(row["skill_id"]), 0)
+        if row.get("timing") == "expired":
+            row["actual_level"] = None
+            row.pop("ignore_def_mdef_pct", None)
+            native["warnings"].append(f"{name} 已到期，本次不計入。")
+            continue
+        if name == EXPIATIO and row.get("active"):
+            row["active"] = bool(row["contributions"])
+            if not row["active"]:
+                row["reason"] = "贖罪沒有產生原版破防效果。"
         if row["mode"] == "skill_level":
             row["actual_level"] = enabled.get(str(row["skill_id"]), 0)
             if row["requested_level"] not in (None, row["actual_level"]):
                 row["reason"] = "Requested BUFF level differs from native skill level."
         if row["mode"] == "active_flag":
-            if row["requested_level"] is not None and row["available_level"] < row["requested_level"]:
-                row["reason"] = "Requested active skill level is not present in the learned/granted map."
-            if row["requested_level"] is not None:
-                unsupported.append(f"{name}: active flag only, native duration and level unavailable")
             row["active"] = bool(used.get(str(row["skill_id"])))
+            if name == RECOGNIZED and not rt.include_kro:
+                row["condition"] = "UseSkill(2206) controls damage. Level only determines duration."
+                if row["active"] and row.get("selected_level") and (
+                    row.get("cast_item") or row["available_level"] >= row["selected_level"]
+                ):
+                    row["actual_level"] = row["selected_level"]
+            elif row["requested_level"] is not None:
+                if row["available_level"] < row["requested_level"]:
+                    row["reason"] = "Requested active skill level is not present in the learned/granted map."
+                unsupported.append(f"{name}: active flag only, native duration and level unavailable")
             if not row["active"]:
                 row["reason"] = "Native UseSkill flag not active."
         if "reason" in row:
@@ -585,6 +744,9 @@ def trace(core, rt, build, native, effects, context, details, available):
             if row and row["raised_by_grant"] and row["effective"] == int(level):
                 row.setdefault("matching_grant_sources", []).append(field)
     details["skills"] = skills
+    # Keep current grants separate from the player's explicitly selected effects.
+    if not rt.include_kro:
+        details["buff_status"] = buff_status(details["buffs"], enabled)
     rows = skill_budget(core, nodes, groups, levels) if nodes else []
     details["point_groups"] = rows
     if rows:
@@ -641,6 +803,23 @@ def trace(core, rt, build, native, effects, context, details, available):
         unresolved_items=unresolved,
         character_trace=details,
     )
+
+
+def buff_status(rows, enabled):
+    compact = []
+    for name, meta in TIMED.items():
+        row = next((r for r in rows if r["name"] == name), None)
+        available = enabled.get(str(meta["skill_id"]), 0)
+        if not row and not available:
+            continue
+        fields = ("selected_level", "actual_level", "cast_item", "duration_seconds", "remaining_seconds",
+                  "timing", "ignore_def_mdef_pct", "reason")
+        compact.append({
+            "name": name, "id": meta["id"], "available_level": available,
+            "active": bool(row and row.get("active")),
+            **{k: row[k] for k in fields if row and k in row},
+        })
+    return compact
 
 
 def learnable(job, mode, query, limit):
